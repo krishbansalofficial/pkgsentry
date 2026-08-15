@@ -1,0 +1,25 @@
+# data & artifacts (never commit malware samples or tarballs)
+data/
+mlruns/
+mlartifacts/
+*.onnx
+ml/models/**/*.bin
+ml/models/**/*.safetensors
+ml/checkpoints/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+.next/
+dist/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

@@ -51,7 +51,7 @@ PATTERNS: dict[str, list[str]] = {
     ],
     "exfil_endpoints": [
         r"discord(?:app)?\.com/api/webhooks", r"api\.telegram\.org/bot", r"\bngrok\b", r"pipedream\.net|webhook\.site|requestbin|interact\.sh|oast\.",
-        r"\b(?:\d{1,3}\.){3}\d{1,3}:\d{2,5}\b",
+        r"\b(?!(?:127|10|0)\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)(?:\d{1,3}\.){3}\d{1,3}:\d{2,5}\b",  # public raw IP:port
     ],
     "persistence": [r"\bcrontab\b", r"\.bashrc\b|\.zshrc\b|\.profile\b", r"CurrentVersion\\\\Run", r"\bschtasks\b", r"LaunchAgents"],
     "download_exec": [r"\bcurl\s+[^|]*\|\s*(?:ba)?sh", r"\bwget\s+[^|;]*(?:\||&&)\s*(?:ba)?sh", r"\bchmod\s+\+x\b", r"Invoke-WebRequest|DownloadString|iwr\s"],
@@ -81,6 +81,48 @@ def _package_root(files: list[Path], root: Path) -> Path:
     marks = [f for f in files if f.name in ("package.json", "setup.py", "pyproject.toml", "PKG-INFO", "setup.cfg")]
     marks.sort(key=lambda p: len(p.parts))
     return marks[0].parent if marks else root
+
+
+PKG_INFO_FIELD = re.compile(r"^([A-Za-z-]+): (.*)$", re.M)
+
+
+def read_manifest(files: list[Path], pkg_root: Path) -> dict:
+    """Name/version/description/repo/license/deps from the package's own manifest (package.json or PKG-INFO)."""
+    m: dict = {}
+    pj = pkg_root / "package.json"
+    if pj in files:
+        try:
+            d = json.loads(pj.read_text("utf-8", "replace"))
+            repo = d.get("repository")
+            deps = d.get("dependencies")
+            m = {
+                "name": d.get("name"), "version": d.get("version"), "description": d.get("description"),
+                "repository": repo.get("url") if isinstance(repo, dict) else repo, "homepage": d.get("homepage"),
+                "license": d.get("license") if isinstance(d.get("license"), str) else None,
+                "author": d["author"].get("name") if isinstance(d.get("author"), dict) else d.get("author"),
+                "n_dependencies": len(deps) if isinstance(deps, dict) else 0,
+            }
+        except (json.JSONDecodeError, AttributeError):
+            pass
+    else:
+        info = next((f for f in sorted(files, key=lambda p: len(p.parts)) if f.name in ("PKG-INFO", "METADATA")), None)
+        if info is not None:
+            head = info.read_text("utf-8", "replace").split("\n\n", 1)[0]
+            fields: dict[str, list[str]] = {}
+            for k, v in PKG_INFO_FIELD.findall(head):
+                fields.setdefault(k.lower(), []).append(v.strip())
+            urls = fields.get("project-url", []) + fields.get("home-page", [])
+            m = {
+                "name": (fields.get("name") or [None])[0], "version": (fields.get("version") or [None])[0],
+                "description": (fields.get("summary") or [None])[0],
+                "repository": next((u.split(",", 1)[-1].strip() for u in urls if "github.com" in u or "gitlab.com" in u), None),
+                "homepage": (fields.get("home-page") or [None])[0],
+                "license": (fields.get("license") or [None])[0],
+                "author": (fields.get("author") or fields.get("author-email") or [None])[0],
+                "n_dependencies": len(fields.get("requires-dist", [])),
+            }
+    m["has_readme"] = any(f.name.lower().startswith("readme") for f in files)
+    return {k: (v[:300] if isinstance(v, str) else v) for k, v in m.items()}
 
 
 def analyze_tree(files: list[Path], root: Path) -> dict:
@@ -212,4 +254,7 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
     # prioritise install-time and high-signal snippets for the UI
     order = ["exfil_endpoints", "download_exec", "credential_files", "ssh_keys", "browser_data", "crypto_wallets", "child_process", "eval"]
     snippets.sort(key=lambda s: (not s["install"], order.index(s["category"]) if s["category"] in order else 99))
-    return {"features": feats, "snippets": snippets[:20], "code_text": "\n\n".join(encoder_parts)[:20000]}
+    return {
+        "features": feats, "manifest": read_manifest(files, pkg_root), "snippets": snippets[:20],
+        "code_text": "\n\n".join(encoder_parts)[:20000],
+    }

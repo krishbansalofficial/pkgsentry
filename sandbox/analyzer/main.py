@@ -3,9 +3,12 @@
   fetch <url> <hash_algo:hexdigest|-> <out_file.x>  network ON, downloads bytes only (XOR-neutered)
   analyze <archive> <out_json> [--guarddog <eco>]   network OFF
   batch <manifest.jsonl> [--guarddog]               network OFF, many archives (training data)
+  fetchbatch <manifest.jsonl>                       network ON, many downloads, no analysis
 """
 
+import contextlib
 import hashlib
+import os
 import json
 import shutil
 import signal
@@ -45,6 +48,28 @@ def fetch(url: str, expected: str, out: Path) -> None:
         out.unlink()
         raise SystemExit(f"{algo} mismatch")
     print(json.dumps({"bytes": n, algo: h.hexdigest()}))
+
+
+def fetch_batch(manifest: Path) -> None:
+    """Training-corpus downloads: {"url", "hash", "out"} per line. Network ON, never analyzes."""
+    base = manifest.parent
+    ok = bad = 0
+    for line in manifest.read_text().splitlines():
+        item = json.loads(line)
+        out = base / item["out"]
+        if out.exists():
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with open(os.devnull, "w") as devnull, contextlib.redirect_stdout(devnull):
+                fetch(item["url"], item.get("hash") or "-", out)
+            ok += 1
+        except (SystemExit, OSError, ValueError) as e:
+            bad += 1
+            print(f"fetch failed {item['url']}: {e}", file=sys.stderr, flush=True)
+        if (ok + bad) % 200 == 0:
+            print(f"fetchbatch: {ok} ok {bad} failed", flush=True)
+    print(f"fetchbatch: done {ok} ok {bad} failed", flush=True)
 
 
 def run_guarddog(path: Path, ecosystem: str) -> dict:
@@ -116,6 +141,8 @@ def main(argv: list[str]) -> None:
     elif cmd == "analyze":
         eco = argv[argv.index("--guarddog") + 1] if "--guarddog" in argv else None
         Path(argv[2]).write_bytes(dump_result(analyze(Path(argv[1]), eco)))
+    elif cmd == "fetchbatch":
+        fetch_batch(Path(argv[1]))
     elif cmd == "batch":
         batch(Path(argv[1]), "--guarddog" in argv)
     else:

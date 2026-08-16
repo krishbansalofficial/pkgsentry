@@ -1,0 +1,21 @@
+# `docker compose up` runs the whole system locally.
+name: pkgsentry
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: pkgsentry, POSTGRES_PASSWORD: pkgsentry, POSTGRES_DB: pkgsentry}
+    ports: ["5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "pkgsentry"], interval: 3s, retries: 20}
+
+  # S3-compatible object store. MinIO stopped publishing public images in 2025, so locally we use
+  # SeaweedFS's S3 gateway; production uses Cloudflare R2. Same boto3 code path for both.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=1024
+    ports: ["9000:8333"]
+    volumes: [s3data:/data]
+
+volumes:
+  pgdata:
+  s3data:

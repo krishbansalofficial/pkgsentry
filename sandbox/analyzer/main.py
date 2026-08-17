@@ -88,7 +88,7 @@ def run_guarddog(path: Path, ecosystem: str) -> dict:
         return {"guarddog_error": type(e).__name__}
 
 
-def analyze(archive: Path, guarddog_eco: str | None = None) -> dict:
+def analyze(archive: Path, guarddog_eco: str | None = None, transform: str | None = None) -> dict:
     work = Path(tempfile.mkdtemp(dir=SCRATCH if SCRATCH.exists() else None))
     try:
         if archive.suffix == ".x":  # neutered live tarball -> decode into tmpfs scratch
@@ -96,6 +96,15 @@ def analyze(archive: Path, guarddog_eco: str | None = None) -> dict:
             plain.write_bytes(xor(archive.read_bytes()))
             archive = plain
         files = extract(archive, work)
+        if transform:
+            from . import transform as tf
+            from .static import _package_root
+
+            for d in [work, *[p for p in work.rglob("*") if p.is_dir()]]:
+                d.chmod(0o755)
+            changed = tf.obfuscate(files) if transform == "obfuscate" else tf.hook_to_runtime(files, _package_root(files, work))
+            if not changed:
+                return {"error": "transform not applicable"}
         result = analyze_tree(files, work)
         if guarddog_eco:
             result.update(run_guarddog(work, guarddog_eco))
@@ -117,12 +126,12 @@ def batch(manifest: Path, guarddog: bool) -> None:
     for line in manifest.read_text().splitlines():
         item = json.loads(line)
         out = base / item["out"]
-        if out.exists():
+        if out.exists() or not (base / item["in"]).exists():  # done, or download failed upstream
             continue
         out.parent.mkdir(parents=True, exist_ok=True)
         signal.alarm(PER_ITEM_TIMEOUT * (3 if guarddog else 1))
         try:
-            res = analyze(base / item["in"], item.get("ecosystem") if guarddog else None)
+            res = analyze(base / item["in"], item.get("ecosystem") if guarddog else None, item.get("transform"))
         except TimeoutError:
             res = {"error": "timeout"}
         finally:

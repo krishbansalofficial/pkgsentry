@@ -15,7 +15,7 @@ from .http import get_json
 CHANGES = "https://replicate.npmjs.com/registry/_changes"
 REGISTRY = "https://registry.npmjs.org/"
 SEQ_KEY = "npm.seq"
-RECENT = timedelta(days=2)
+RECENT = timedelta(hours=1)  # a change event = a fresh publish; older versions were seen (or predate us)
 MAX_VERSIONS_PER_CHANGE = 3  # spam packages republish hundreds of versions; score only the newest few
 
 

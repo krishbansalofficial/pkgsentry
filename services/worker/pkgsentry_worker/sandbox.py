@@ -60,3 +60,11 @@ def batch(work: Path, manifest: str = "manifest.jsonl", guarddog: bool = False, 
     if p.returncode != 0:
         raise RuntimeError(f"sandbox batch failed: {p.stderr.strip()[-800:]}")
     return p.stdout
+
+
+def fetch_batch(work: Path, manifest: str, timeout: int = 12 * 3600) -> str:
+    """Training-corpus downloads (network ON, no analysis in this container)."""
+    p = _run(docker_args(work, network=True) + ["fetchbatch", f"/work/{manifest}"], timeout)
+    if p.returncode != 0:
+        raise RuntimeError(f"sandbox fetchbatch failed: {p.stderr.strip()[-800:]}")
+    return p.stdout

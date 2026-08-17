@@ -71,7 +71,7 @@ def analyze_release(release_id: int) -> None:
         c.execute("UPDATE releases SET status='scored', tarball_key=%s, error=NULL WHERE id=%s", (key, release_id))
         c.execute("SELECT pg_notify('scored', %s)", (str(release_id),))
     log.info("analyze.scored", release_id=release_id, name=rel["name"], score=round(scored.score, 4), secs=round(time.monotonic() - t0, 2))
-    if scored.score >= 0.5:
+    if scored.score >= settings().alert_threshold:
         from .alerts import notify_watchers
 
         notify_watchers(release_id)

@@ -33,7 +33,8 @@ def _logit(p: np.ndarray) -> np.ndarray:
 def calibrate(st: dict, z: np.ndarray) -> np.ndarray:
     """Stacked logistic regression over member logits, then the isotonic map (piecewise linear)."""
     raw = 1 / (1 + np.exp(-(z @ np.array(st["coef"]) + st["intercept"])))
-    return np.interp(raw, st["iso_x"], st["iso_y"])
+    # isotonic is a step function; a tiny monotone term breaks its ties so ranking keeps full resolution
+    return np.clip(np.interp(raw, st["iso_x"], st["iso_y"]) + 1e-6 * raw, 0, 1)
 
 
 class Encoder:

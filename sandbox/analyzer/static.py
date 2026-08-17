@@ -1,5 +1,6 @@
 """Static features over an extracted package tree. Pure text/byte inspection; never executes code."""
 
+import hashlib
 import json
 import math
 import re
@@ -9,7 +10,8 @@ from pathlib import Path
 CODE_EXT = {".js", ".mjs", ".cjs", ".ts", ".jsx", ".py", ".pyw", ".sh", ".ps1", ".bat", ".cmd", ".vbs", ".pth"}
 BINARY_EXT = {".exe", ".dll", ".so", ".dylib", ".node", ".bin", ".jar", ".scr", ".msi", ".elf", ".com"}
 UNUSUAL_EXT = {".ps1", ".bat", ".cmd", ".vbs", ".scr", ".hta", ".lnk", ".pth", ".dat", ".enc", ".xyz"}
-MAX_READ = 2 * 1024 * 1024
+MAX_READ = 512 * 1024  # per file
+MAX_SCAN = 8 * 1024 * 1024  # per package; bundled node_modules can be huge
 INSTALL_HOOKS = ("preinstall", "install", "postinstall", "preuninstall", "postuninstall", "prepare")
 
 # category -> regexes. Kept literal and boring on purpose: each hit can be shown to a reviewer.
@@ -59,6 +61,7 @@ PATTERNS: dict[str, list[str]] = {
 }
 _COMPILED = {k: [re.compile(p, re.I if k in ("browser_data", "crypto_wallets") else 0) for p in v] for k, v in PATTERNS.items()}
 B64_RUN = re.compile(r"[A-Za-z0-9+/]{200,}={0,2}")
+WS = re.compile(r"\s+")
 HEX_RUN = re.compile(r"\b[0-9a-fA-F]{200,}\b")
 SETUP_CMDCLASS = re.compile(r"cmdclass\s*=|class\s+\w+\s*\(\s*(?:install|develop|egg_info|build_py|sdist)\s*\)")
 NODE_ENTRY = re.compile(r"\bnode\s+([\w./-]+\.(?:c|m)?js)\b|\bnode\s+([\w./-]+)")
@@ -129,6 +132,7 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
     pkg_root = _package_root(files, root)
     feats: dict[str, float] = {f"n_{k}": 0 for k in PATTERNS}
     feats.update({f"install_{k}": 0 for k in PATTERNS})
+    feats["scan_truncated"] = 0
     snippets: list[dict] = []
     ext_counts: Counter[str] = Counter()
     entropies: list[float] = []
@@ -170,6 +174,7 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
     install_files.update(pth_files)  # .pth runs on interpreter start: treat as install-time
 
     encoder_parts: list[str] = []
+    file_hashes: list[str] = []  # whitespace-normalized code hashes, for dedup + campaign grouping
     fallback: list[tuple[int, str]] = []  # (hits, text) when no install/entry file is found
     for f in files:
         try:
@@ -187,10 +192,16 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
             n_unusual += 1
         if ext not in CODE_EXT and f.name not in ("package.json", "setup.py", "setup.cfg"):
             continue
+        if code_bytes > MAX_SCAN and f not in install_files:
+            feats["scan_truncated"] = 1
+            continue
         n_code += 1
         code_bytes += len(raw)
         entropies.append(shannon_entropy(raw))
         text = raw.decode("utf-8", "replace")
+        norm = WS.sub("", text)
+        if len(norm) > 64:  # skip trivial stubs, they collide across unrelated packages
+            file_hashes.append(hashlib.sha1(norm.encode(), usedforsecurity=False).hexdigest()[:16])
         long_b64 += len(B64_RUN.findall(text))
         long_hex += len(HEX_RUN.findall(text))
         lines = text.splitlines()
@@ -256,5 +267,6 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
     snippets.sort(key=lambda s: (not s["install"], order.index(s["category"]) if s["category"] in order else 99))
     return {
         "features": feats, "manifest": read_manifest(files, pkg_root), "snippets": snippets[:20],
+        "file_hashes": sorted(set(file_hashes))[:500],
         "code_text": "\n\n".join(encoder_parts)[:20000],
     }

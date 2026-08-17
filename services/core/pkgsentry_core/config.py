@@ -14,7 +14,11 @@ class Settings(BaseSettings):
     sentry_dsn: str | None = None
     resend_api_key: str | None = None
     alert_from_email: str = "alerts@pkgsentry.dev"
-    admin_token: str = "dev-admin-token"  # ponytail: shared admin token, swap for per-user roles if >1 reviewer
+    # server-to-server token: the web app (after GitHub OAuth) and the GitHub App call the API with it
+    api_internal_token: str = "dev-internal-token"
+    admin_users: str = "krishbansalofficial"  # comma-separated GitHub logins allowed to label alerts
+    alert_threshold: float = 0.5
+    cors_origins: str = "http://localhost:3000"
     sandbox_image: str = "pkgsentry-sandbox:latest"
     sandbox_timeout_s: int = 120
     model_dir: str = "ml/models/current"

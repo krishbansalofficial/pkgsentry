@@ -30,14 +30,27 @@ from .reports import drafts
 
 setup_logging()
 init_sentry(settings().sentry_dsn)
+settings().assert_production_safe()
 limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
-app = FastAPI(title="PkgSentry API", version="0.1.0", description="Realtime ML malware detection for new npm and PyPI releases.")
+app = FastAPI(
+    title="PkgSentry API",
+    version="0.1.0",
+    description="Realtime ML malware detection for new npm and PyPI releases.",
+)
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-app.add_middleware(CORSMiddleware, allow_origins=settings().cors_origins.split(","), allow_methods=["GET", "POST", "DELETE"], allow_headers=["*"])
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings().cors_origins.split(","),
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["*"],
+)
 
 Ecosystem = Literal["npm", "pypi"]
 NAME_RE = r"^(@[a-z0-9][a-z0-9_.-]*/)?[A-Za-z0-9][A-Za-z0-9_.-]{0,213}$"
+SCORE_SQL = """SELECT r.id, r.version, r.status, s.score, s.reasons, l.label FROM releases r
+               LEFT JOIN scores s ON s.release_id = r.id LEFT JOIN labels l ON l.release_id = r.id
+               WHERE r.ecosystem = %s AND r.name = %s"""
 RESULTS = Path(__file__).resolve().parents[3] / "ml/eval/results/results.json"
 
 FEED_SQL = """SELECT r.id, r.ecosystem, r.name, r.version, r.published_at, r.discovered_at, s.score, s.scored_at,
@@ -52,8 +65,11 @@ class User(BaseModel):
     is_admin: bool = False
 
 
-def user(authorization: Annotated[str | None, Header()] = None, x_user: Annotated[str | None, Header()] = None,
-         x_user_email: Annotated[str | None, Header()] = None) -> User:
+def user(
+    authorization: Annotated[str | None, Header()] = None,
+    x_user: Annotated[str | None, Header()] = None,
+    x_user_email: Annotated[str | None, Header()] = None,
+) -> User:
     token = (authorization or "").removeprefix("Bearer ").strip()
     if not token or not hmac.compare_digest(token, settings().api_internal_token):
         raise HTTPException(401, "missing or invalid service token")
@@ -78,15 +94,22 @@ def _row(r: dict) -> dict:
 def health() -> dict:
     with db.conn() as c:
         c.execute("SELECT 1")
-        lag = c.execute("SELECT extract(epoch FROM now() - max(discovered_at)) AS s FROM releases").fetchone()["s"]
+        lag = c.execute(
+            "SELECT extract(epoch FROM now() - max(discovered_at)) AS s FROM releases"
+        ).fetchone()["s"]
     return {"ok": True, "seconds_since_last_ingest": None if lag is None else round(float(lag), 1)}
 
 
 @app.get("/api/feed")
 @limiter.limit("60/minute")
-def feed(request: Request, ecosystem: Ecosystem | None = None, min_score: float = Query(0, ge=0, le=1),
-         limit: int = Query(50, ge=1, le=200), before_id: int | None = None) -> list[dict]:
-    q, args = FEED_SQL + " WHERE s.score >= %s", [min_score]
+def feed(
+    request: Request,
+    ecosystem: Ecosystem | None = None,
+    min_score: float = Query(0, ge=0, le=1),
+    limit: int = Query(50, ge=1, le=200),
+    before_id: int | None = None,
+) -> list[dict]:
+    q, args = FEED_SQL + " WHERE s.score >= %s", list[object]([min_score])
     if ecosystem:
         q += " AND r.ecosystem = %s"
         args.append(ecosystem)
@@ -100,7 +123,9 @@ def feed(request: Request, ecosystem: Ecosystem | None = None, min_score: float 
 
 
 @app.get("/api/feed/stream")
-async def feed_stream(request: Request, ecosystem: Ecosystem | None = None, min_score: float = Query(0, ge=0, le=1)):
+async def feed_stream(
+    request: Request, ecosystem: Ecosystem | None = None, min_score: float = Query(0, ge=0, le=1)
+):
     """Server-sent events: one `scored` event per newly scored release (Postgres LISTEN/NOTIFY)."""
 
     async def gen():
@@ -123,19 +148,27 @@ async def feed_stream(request: Request, ecosystem: Ecosystem | None = None, min_
         finally:
             await aconn.close()
 
-    return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/api/packages/{ecosystem}/{name:path}/versions")
 @limiter.limit("60/minute")
 def package_history(request: Request, ecosystem: Ecosystem, name: str) -> list[dict]:
     with db.conn() as c:
-        return [_row(r) for r in c.execute(
-            """SELECT r.id, r.ecosystem, r.name, r.version, r.published_at, r.discovered_at, r.status, s.score, s.scored_at,
+        return [
+            _row(r)
+            for r in c.execute(
+                """SELECT r.id, r.ecosystem, r.name, r.version, r.published_at, r.discovered_at, r.status, s.score, s.scored_at,
                       s.model_version, s.reasons, l.label
                FROM releases r LEFT JOIN scores s ON s.release_id = r.id LEFT JOIN labels l ON l.release_id = r.id
                WHERE r.ecosystem = %s AND r.name = %s ORDER BY r.discovered_at DESC LIMIT 100""",
-            (ecosystem, name)).fetchall()]
+                (ecosystem, name),
+            ).fetchall()
+        ]
 
 
 @app.get("/api/packages/{ecosystem}/{name:path}/{version}")
@@ -157,14 +190,20 @@ def package_detail(request: Request, ecosystem: Ecosystem, name: str, version: s
 
 @app.get("/api/search")
 @limiter.limit("60/minute")
-def search(request: Request, q: str = Query(min_length=2, max_length=214), ecosystem: Ecosystem | None = None) -> list[dict]:
+def search(
+    request: Request, q: str = Query(min_length=2, max_length=214), ecosystem: Ecosystem | None = None
+) -> list[dict]:
     with db.conn() as c:
-        return [_row(r) for r in c.execute(
-            """SELECT DISTINCT ON (r.ecosystem, r.name) r.ecosystem, r.name, r.version, s.score, similarity(r.name, %s) AS sim
+        return [
+            _row(r)
+            for r in c.execute(
+                """SELECT DISTINCT ON (r.ecosystem, r.name) r.ecosystem, r.name, r.version, s.score, similarity(r.name, %s) AS sim
                FROM releases r LEFT JOIN scores s ON s.release_id = r.id
                WHERE r.name %% %s AND (%s::text IS NULL OR r.ecosystem = %s)
                ORDER BY r.ecosystem, r.name, r.discovered_at DESC LIMIT 25""",
-            (q, q, ecosystem, ecosystem)).fetchall()]
+                (q, q, ecosystem, ecosystem),
+            ).fetchall()
+        ]
 
 
 @app.get("/api/detections")
@@ -172,13 +211,23 @@ def search(request: Request, q: str = Query(min_length=2, max_length=214), ecosy
 def detections(request: Request, limit: int = Query(100, le=500)) -> list[dict]:
     with db.conn() as c:
         rows = c.execute(
-            FEED_SQL + """ WHERE l.label = 'malicious' ORDER BY l.labeled_at DESC LIMIT %s""", (limit,)).fetchall()
-        osv = {(o["ecosystem"], o["name"].lower()): o["id"] for o in c.execute(
-            "SELECT ecosystem, name, id FROM osv_mal WHERE lower(name) = ANY(%s)", ([r["name"].lower() for r in rows],)).fetchall()}
+            FEED_SQL + """ WHERE l.label = 'malicious' ORDER BY l.labeled_at DESC LIMIT %s""", (limit,)
+        ).fetchall()
+        osv = {
+            (o["ecosystem"], o["name"].lower()): o["id"]
+            for o in c.execute(
+                "SELECT ecosystem, name, id FROM osv_mal WHERE lower(name) = ANY(%s)",
+                ([r["name"].lower() for r in rows],),
+            ).fetchall()
+        }
     out = []
     for r in rows:
         d = _row(r)
-        d["registry_url"] = f"https://www.npmjs.com/package/{r['name']}" if r["ecosystem"] == "npm" else f"https://pypi.org/project/{r['name']}/"
+        d["registry_url"] = (
+            f"https://www.npmjs.com/package/{r['name']}"
+            if r["ecosystem"] == "npm"
+            else f"https://pypi.org/project/{r['name']}/"
+        )
         oid = osv.get((r["ecosystem"], r["name"].lower()))
         d["advisory_url"] = f"https://osv.dev/vulnerability/{oid}" if oid else None
         out.append(d)
@@ -195,21 +244,32 @@ def stats(request: Request) -> dict:
                       count(*) FILTER (WHERE s.score >= %s) AS alerts,
                       count(*) FILTER (WHERE l.label = 'malicious') AS confirmed
                FROM scores s LEFT JOIN labels l ON l.release_id = s.release_id
-               WHERE s.scored_at > now() - interval '30 days' GROUP BY 1 ORDER BY 1""", (thr,)).fetchall()
+               WHERE s.scored_at > now() - interval '30 days' GROUP BY 1 ORDER BY 1""",
+            (thr,),
+        ).fetchall()
         precision = c.execute(
             """SELECT date_trunc('week', l.labeled_at)::date::text AS week,
                       avg((l.label = 'malicious')::int) AS precision, count(*) AS reviewed
-               FROM labels l JOIN scores s ON s.release_id = l.release_id WHERE s.score >= %s GROUP BY 1 ORDER BY 1""", (thr,)).fetchall()
+               FROM labels l JOIN scores s ON s.release_id = l.release_id WHERE s.score >= %s GROUP BY 1 ORDER BY 1""",
+            (thr,),
+        ).fetchall()
         latency = c.execute(
             """SELECT date_trunc('hour', s.scored_at)::text AS hour,
                       percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM s.scored_at - r.discovered_at)) AS p50,
                       percentile_cont(0.9) WITHIN GROUP (ORDER BY extract(epoch FROM s.scored_at - r.discovered_at)) AS p90,
                       count(*) AS n
                FROM scores s JOIN releases r ON r.id = s.release_id WHERE s.scored_at > now() - interval '48 hours'
-               GROUP BY 1 ORDER BY 1""").fetchall()
+               GROUP BY 1 ORDER BY 1"""
+        ).fetchall()
         pending = c.execute("SELECT count(*) AS n FROM releases WHERE status = 'pending'").fetchone()["n"]
-    return {"live": live_metrics(), "per_day": per_day, "precision_by_week": [dict(p, precision=float(p["precision"])) for p in precision],
-            "latency_by_hour": [dict(x, p50=float(x["p50"]), p90=float(x["p90"])) for x in latency], "pending": pending, "alert_threshold": thr}
+    return {
+        "live": live_metrics(),
+        "per_day": per_day,
+        "precision_by_week": [dict(p, precision=float(p["precision"])) for p in precision],
+        "latency_by_hour": [dict(x, p50=float(x["p50"]), p90=float(x["p90"])) for x in latency],
+        "pending": pending,
+        "alert_threshold": thr,
+    }
 
 
 @app.get("/api/benchmarks")
@@ -217,7 +277,12 @@ def benchmarks() -> dict:
     if not RESULTS.exists():
         raise HTTPException(404, "no eval results yet (run make eval)")
     r = json.loads(RESULTS.read_text())
-    return {"summary": r["summary"], "splits": {k: v["rows"] for k, v in r["splits"].items()}, "robustness": r["robustness"], "drift": r["drift"]}
+    return {
+        "summary": r["summary"],
+        "splits": {k: v["rows"] for k, v in r["splits"].items()},
+        "robustness": r["robustness"],
+        "drift": r["drift"],
+    }
 
 
 # ---------- GitHub App ----------
@@ -238,13 +303,26 @@ def score_deps(request: Request, body: ScoreRequest, u: Annotated[User, Depends(
     out = []
     with db.conn() as c:
         for d in body.deps:
-            q = """SELECT r.id, r.version, r.status, s.score, s.reasons, l.label FROM releases r
-                   LEFT JOIN scores s ON s.release_id = r.id LEFT JOIN labels l ON l.release_id = r.id
-                   WHERE r.ecosystem = %s AND r.name = %s""" + (" AND r.version = %s" if d.version else "") + " ORDER BY r.discovered_at DESC LIMIT 1"
-            r = c.execute(q, (d.ecosystem, d.name, d.version) if d.version else (d.ecosystem, d.name)).fetchone()
-            out.append({**d.model_dump(), "known": r is not None, "version": r["version"] if r else d.version,
-                        "score": r["score"] if r else None, "reasons": (r["reasons"] or [])[:3] if r else [],
-                        "label": r["label"] if r else None, "status": r["status"] if r else "unknown"})
+            if d.version:
+                r = c.execute(
+                    SCORE_SQL + " AND r.version = %s ORDER BY r.discovered_at DESC LIMIT 1",
+                    (d.ecosystem, d.name, d.version),
+                ).fetchone()
+            else:
+                r = c.execute(
+                    SCORE_SQL + " ORDER BY r.discovered_at DESC LIMIT 1", (d.ecosystem, d.name)
+                ).fetchone()
+            out.append(
+                {
+                    **d.model_dump(),
+                    "known": r is not None,
+                    "version": r["version"] if r else d.version,
+                    "score": r["score"] if r else None,
+                    "reasons": (r["reasons"] or [])[:3] if r else [],
+                    "label": r["label"] if r else None,
+                    "status": r["status"] if r else "unknown",
+                }
+            )
     unknown = [o for o in out if not o["known"]]
     if unknown:
         _queue_unknown(unknown)
@@ -270,11 +348,16 @@ class WatchIn(BaseModel):
 @app.get("/api/watchlists")
 def list_watch(u: Annotated[User, Depends(user)]) -> list[dict]:
     with db.conn() as c:
-        return [_row(r) for r in c.execute(
-            """SELECT w.id, w.ecosystem, w.name, w.created_at,
+        return [
+            _row(r)
+            for r in c.execute(
+                """SELECT w.id, w.ecosystem, w.name, w.created_at,
                       (SELECT s.score FROM releases r JOIN scores s ON s.release_id = r.id
                        WHERE r.ecosystem = w.ecosystem AND r.name = w.name ORDER BY s.scored_at DESC LIMIT 1) AS latest_score
-               FROM watchlists w WHERE w.user_id = %s ORDER BY w.created_at DESC""", (u.login,)).fetchall()]
+               FROM watchlists w WHERE w.user_id = %s ORDER BY w.created_at DESC""",
+                (u.login,),
+            ).fetchall()
+        ]
 
 
 @app.post("/api/watchlists", status_code=201)
@@ -286,7 +369,8 @@ def add_watch(body: WatchIn, u: Annotated[User, Depends(user)]) -> dict:
         r = c.execute(
             """INSERT INTO watchlists (user_id, email, ecosystem, name) VALUES (%s, %s, %s, %s)
                ON CONFLICT (user_id, ecosystem, name) DO UPDATE SET email = EXCLUDED.email RETURNING id""",
-            (u.login, u.email, body.ecosystem, body.name)).fetchone()
+            (u.login, u.email, body.ecosystem, body.name),
+        ).fetchone()
     return {"id": r["id"]}
 
 
@@ -305,9 +389,14 @@ class LabelIn(BaseModel):
 @app.get("/api/review-queue")
 def review_queue(u: Annotated[User, Depends(admin)], limit: int = Query(50, le=200)) -> list[dict]:
     with db.conn() as c:
-        return [_row(r) for r in c.execute(
-            FEED_SQL + " WHERE l.label IS NULL AND s.score >= %s ORDER BY s.score DESC, s.scored_at DESC LIMIT %s",
-            (settings().alert_threshold, limit)).fetchall()]
+        return [
+            _row(r)
+            for r in c.execute(
+                FEED_SQL
+                + " WHERE l.label IS NULL AND s.score >= %s ORDER BY s.score DESC, s.scored_at DESC LIMIT %s",
+                (settings().alert_threshold, limit),
+            ).fetchall()
+        ]
 
 
 @app.post("/api/labels/{release_id}")
@@ -319,7 +408,8 @@ def label(release_id: int, body: LabelIn, u: Annotated[User, Depends(admin)]) ->
             """INSERT INTO labels (release_id, label, reviewer, note) VALUES (%s, %s, %s, %s)
                ON CONFLICT (release_id) DO UPDATE SET label = EXCLUDED.label, reviewer = EXCLUDED.reviewer,
                note = EXCLUDED.note, labeled_at = now()""",
-            (release_id, body.label, u.login, body.note))
+            (release_id, body.label, u.login, body.note),
+        )
     if body.label == "malicious":
         try:
             from pkgsentry_worker.bluesky import post_detection
@@ -336,7 +426,9 @@ def report(release_id: int, u: Annotated[User, Depends(admin)]) -> dict:
         r = c.execute(
             """SELECT r.ecosystem, r.name, r.version, s.score, s.model_version, s.reasons, f.snippets, l.label
                FROM releases r JOIN scores s ON s.release_id = r.id LEFT JOIN features f ON f.release_id = r.id
-               LEFT JOIN labels l ON l.release_id = r.id WHERE r.id = %s""", (release_id,)).fetchone()
+               LEFT JOIN labels l ON l.release_id = r.id WHERE r.id = %s""",
+            (release_id,),
+        ).fetchone()
     if r is None:
         raise HTTPException(404, "release not found")
     if r["label"] != "malicious":

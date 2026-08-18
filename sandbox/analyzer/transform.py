@@ -1,9 +1,9 @@
 """Robustness transforms over an extracted tree (sandbox only). Tools parse code; nothing is executed.
 
-  obfuscate        JS -> javascript-obfuscator, Python -> python-minifier (rename + minify)
-  hook_to_runtime  move install-time payloads into runtime code:
-                   npm: drop install hooks from package.json, require() the hook file from the main entry
-                   PyPI: move setup.py's code into the package __init__ and leave a plain setup.py
+obfuscate        JS -> javascript-obfuscator, Python -> python-minifier (rename + minify)
+hook_to_runtime  move install-time payloads into runtime code:
+                 npm: drop install hooks from package.json, require() the hook file from the main entry
+                 PyPI: move setup.py's code into the package __init__ and leave a plain setup.py
 """
 
 import json
@@ -26,9 +26,22 @@ def obfuscate(files: list[Path]) -> int:
             if f.suffix in (".js", ".cjs", ".mjs") and f.stat().st_size < 400_000:
                 _writable(f)
                 p = subprocess.run(  # noqa: S603  # fixed argv; the obfuscator parses, never runs, the input
-                    ["javascript-obfuscator", str(f), "--output", str(f), "--compact", "true", "--string-array", "true",
-                     "--string-array-encoding", "base64", "--identifier-names-generator", "hexadecimal"],
-                    capture_output=True, timeout=60,
+                    [
+                        "javascript-obfuscator",
+                        str(f),
+                        "--output",
+                        str(f),
+                        "--compact",
+                        "true",
+                        "--string-array",
+                        "true",  # noqa: S607
+                        "--string-array-encoding",
+                        "base64",
+                        "--identifier-names-generator",
+                        "hexadecimal",
+                    ],
+                    capture_output=True,
+                    timeout=60,
                 )
                 n += p.returncode == 0
             elif f.suffix == ".py" and f.stat().st_size < 400_000:
@@ -36,7 +49,9 @@ def obfuscate(files: list[Path]) -> int:
 
                 _writable(f)
                 src = f.read_text("utf-8", "replace")
-                f.write_text(python_minifier.minify(src, rename_locals=True, rename_globals=False, hoist_literals=True))
+                f.write_text(
+                    python_minifier.minify(src, rename_locals=True, rename_globals=False, hoist_literals=True)
+                )
                 n += 1
         except Exception:  # noqa: S112  # unparsable sample: keep original
             continue

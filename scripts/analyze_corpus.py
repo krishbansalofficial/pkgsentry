@@ -3,6 +3,7 @@
 Usage: python scripts/analyze_corpus.py <work_dir> <manifest_prefix> <shards> [--guarddog] [--fetch]
 <work_dir>/<manifest_prefix>.jsonl must exist; it is split into shards.
 """
+
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -19,6 +20,10 @@ for i in range(shards):
     (work / name).write_text("\n".join(lines[i::shards]))
     names.append(name)
 with ThreadPoolExecutor(shards) as ex:
-    run = (lambda n: fetch_batch(work, n)) if fetch else (lambda n: batch(work, n, guarddog=guarddog, cpus="1.5", timeout=12 * 3600))
+    run = (
+        (lambda n: fetch_batch(work, n))
+        if fetch
+        else (lambda n: batch(work, n, guarddog=guarddog, cpus="1.5", timeout=12 * 3600))
+    )
     for out in ex.map(run, names):
         print(out.strip().splitlines()[-1], flush=True)

@@ -36,7 +36,9 @@ def manifest_features(name: str, manifest: dict) -> dict:
         "n_dependencies": manifest.get("n_dependencies") or 0,
         "version_major": min(major, 10_000),
         "version_inflated": int(major >= 90),  # dependency-confusion style 99.x versions
-        "manifest_name_mismatch": int(bool(mname) and re.sub(r"[-_.]+", "-", mname) != re.sub(r"[-_.]+", "-", name.lower())),
+        "manifest_name_mismatch": int(
+            bool(mname) and re.sub(r"[-_.]+", "-", mname) != re.sub(r"[-_.]+", "-", name.lower())
+        ),
     }
 
 
@@ -64,14 +66,18 @@ def context(ecosystem: str, registry_meta: dict, sandbox_result: dict) -> dict:
     removed malware, so using them would teach the model 'missing history = malicious')."""
     m = registry_meta
     prev, cur = m.get("prev_maintainers"), m.get("maintainers") or []
-    hooks_tarball = sorted(k for k, v in (sandbox_result.get("features") or {}).items() if k == "n_install_hooks" and v)
+    hooks_tarball = sorted(
+        k for k, v in (sandbox_result.get("features") or {}).items() if k == "n_install_hooks" and v
+    )
     reg_hooks = sorted(k for k in (m.get("scripts") or {}) if k in ("preinstall", "install", "postinstall"))
     slug = _repo_slug(m.get("repository"))
     return {
         "n_maintainers": len(cur),
         "new_maintainer": int(prev is not None and bool(set(cur) - set(prev))),
         "maintainers_replaced": int(prev is not None and bool(prev) and not set(cur) & set(prev)),
-        "publisher_not_prev_maintainer": int(prev is not None and m.get("publisher") is not None and m.get("publisher") not in prev),
+        "publisher_not_prev_maintainer": int(
+            prev is not None and m.get("publisher") is not None and m.get("publisher") not in prev
+        ),
         "package_age_days": _days(m.get("package_created"), m.get("this_version_time")),
         "days_since_prev_version": _days(m.get("prev_version_time"), m.get("this_version_time")),
         "is_first_version": int(m.get("version_index", 0) == 0),

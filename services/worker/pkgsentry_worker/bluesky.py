@@ -10,16 +10,22 @@ def post_detection(release_id: int) -> bool:
     with db.conn() as c:
         r = c.execute(
             """SELECT r.ecosystem, r.name, r.version, s.reasons, l.label FROM releases r JOIN labels l ON l.release_id = r.id
-               LEFT JOIN scores s ON s.release_id = r.id WHERE r.id = %s""", (release_id,)).fetchone()
+               LEFT JOIN scores s ON s.release_id = r.id WHERE r.id = %s""",
+            (release_id,),
+        ).fetchone()
         if r is None or r["label"] != "malicious":
             return False  # never post anything a human has not confirmed
-        fresh = c.execute("INSERT INTO alerts_sent (release_id, channel) VALUES (%s, 'bluesky') ON CONFLICT DO NOTHING RETURNING 1",
-                          (release_id,)).fetchone()
+        fresh = c.execute(
+            "INSERT INTO alerts_sent (release_id, channel) VALUES (%s, 'bluesky') ON CONFLICT DO NOTHING RETURNING 1",
+            (release_id,),
+        ).fetchone()
     if not fresh:
         return False
     reason = (r["reasons"] or [{"text": "malicious code"}])[0]["text"]
     url = f"{s.public_base_url}/package/{r['ecosystem']}/{r['name']}/{r['version']}"
-    text = f"Confirmed malware on {r['ecosystem']}: {r['name']}@{r['version']} — {reason}. Do not install. {url}"[:300]
+    text = f"Confirmed malware on {r['ecosystem']}: {r['name']}@{r['version']} — {reason}. Do not install. {url}"[
+        :300
+    ]
     if not (s.bluesky_handle and s.bluesky_app_password):
         log.info("bluesky.mock", text=text)
         return True

@@ -22,10 +22,18 @@ def parse(record: dict) -> list[tuple]:
     rows = []
     for aff in record.get("affected") or []:
         pkg = aff.get("package") or {}
-        eco = ECOS.get(pkg.get("ecosystem"))
+        eco = ECOS.get(pkg.get("ecosystem") or "")
         if not eco:
             continue
-        rows.append((record["id"], eco, pkg["name"], aff.get("versions") or [], datetime.fromisoformat(record["published"].replace("Z", "+00:00"))))
+        rows.append(
+            (
+                record["id"],
+                eco,
+                pkg["name"],
+                aff.get("versions") or [],
+                datetime.fromisoformat(record["published"].replace("Z", "+00:00")),
+            )
+        )
     return rows
 
 

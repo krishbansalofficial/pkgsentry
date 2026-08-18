@@ -7,7 +7,21 @@ import re
 from collections import Counter
 from pathlib import Path
 
-CODE_EXT = {".js", ".mjs", ".cjs", ".ts", ".jsx", ".py", ".pyw", ".sh", ".ps1", ".bat", ".cmd", ".vbs", ".pth"}
+CODE_EXT = {
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".jsx",
+    ".py",
+    ".pyw",
+    ".sh",
+    ".ps1",
+    ".bat",
+    ".cmd",
+    ".vbs",
+    ".pth",
+}
 BINARY_EXT = {".exe", ".dll", ".so", ".dylib", ".node", ".bin", ".jar", ".scr", ".msi", ".elf", ".com"}
 UNUSUAL_EXT = {".ps1", ".bat", ".cmd", ".vbs", ".scr", ".hta", ".lnk", ".pth", ".dat", ".enc", ".xyz"}
 MAX_READ = 512 * 1024  # per file
@@ -34,36 +48,95 @@ PATTERNS: dict[str, list[str]] = {
     ],
     "eval": [r"(?<![\w.])eval\s*\(", r"(?<![\w.])exec\s*\(", r"\bcompile\s*\([^)]*['\"]exec['\"]"],
     "function_ctor": [r"\bnew\s+Function\s*\(", r"(?<![\w.])Function\s*\(\s*['\"`]"],
-    "dynamic_import": [r"(?<![\w.])import\s*\(", r"\b__import__\s*\(", r"\bimportlib\.import_module\b", r"\brequire\s*\(\s*[^'\"`\s)]"],
-    "base64": [r"\batob\s*\(", r"Buffer\.from\([^)]*['\"]base64['\"]", r"\bbase64\.(?:b64decode|b32decode|decodebytes)\b", r"\bb64decode\b"],
-    "hex_decode": [r"Buffer\.from\([^)]*['\"]hex['\"]", r"\bbytes\.fromhex\b", r"\bunhexlify\b", r"(?:\\x[0-9a-fA-F]{2}){16,}"],
+    "dynamic_import": [
+        r"(?<![\w.])import\s*\(",
+        r"\b__import__\s*\(",
+        r"\bimportlib\.import_module\b",
+        r"\brequire\s*\(\s*[^'\"`\s)]",
+    ],
+    "base64": [
+        r"\batob\s*\(",
+        r"Buffer\.from\([^)]*['\"]base64['\"]",
+        r"\bbase64\.(?:b64decode|b32decode|decodebytes)\b",
+        r"\bb64decode\b",
+    ],
+    "hex_decode": [
+        r"Buffer\.from\([^)]*['\"]hex['\"]",
+        r"\bbytes\.fromhex\b",
+        r"\bunhexlify\b",
+        r"(?:\\x[0-9a-fA-F]{2}){16,}",
+    ],
     "env_access": [r"\bprocess\.env\b(?!\.NODE_ENV)", r"\bos\.environ\b", r"\bos\.getenv\b"],
     "credential_files": [
-        r"\.npmrc\b", r"\.pypirc\b", r"\.aws[/\\]credentials", r"\.docker[/\\]config\.json", r"\.git-credentials",
-        r"\.kube[/\\]config", r"\bgcloud\b.*credentials", r"\.netrc\b", r"/etc/passwd", r"/etc/shadow",
+        r"\.npmrc\b",
+        r"\.pypirc\b",
+        r"\.aws[/\\]credentials",
+        r"\.docker[/\\]config\.json",
+        r"\.git-credentials",
+        r"\.kube[/\\]config",
+        r"\bgcloud\b.*credentials",
+        r"\.netrc\b",
+        r"/etc/passwd",
+        r"/etc/shadow",
     ],
     "ssh_keys": [r"\.ssh[/\\]", r"\bid_rsa\b", r"\bid_ed25519\b", r"\bauthorized_keys\b"],
     "browser_data": [
-        r"Login Data", r"User Data[/\\]Default", r"\bCookies\b.*(?:Chrome|Edge|Brave)", r"Local State",
-        r"(?:Mozilla|Firefox)[/\\].*[Pp]rofiles", r"\bkey4\.db\b", r"\blogins\.json\b",
+        r"Login Data",
+        r"User Data[/\\]Default",
+        r"\bCookies\b.*(?:Chrome|Edge|Brave)",
+        r"Local State",
+        r"(?:Mozilla|Firefox)[/\\].*[Pp]rofiles",
+        r"\bkey4\.db\b",
+        r"\blogins\.json\b",
     ],
     "crypto_wallets": [
-        r"\bwallet\.dat\b", r"\bExodus\b", r"\bMetaMask\b|nkbihfbeogaeaoehlefnkodbefgpgknn", r"\belectrum\b",
-        r"\bAtomic(?:\s|_)?Wallet\b", r"\bsolana[/\\]id\.json", r"\bkeystore\b", r"\bPhantom\b", r"\bseed phrase\b|\bmnemonic\b",
+        r"\bwallet\.dat\b",
+        r"\bExodus\b",
+        r"\bMetaMask\b|nkbihfbeogaeaoehlefnkodbefgpgknn",
+        r"\belectrum\b",
+        r"\bAtomic(?:\s|_)?Wallet\b",
+        r"\bsolana[/\\]id\.json",
+        r"\bkeystore\b",
+        r"\bPhantom\b",
+        r"\bseed phrase\b|\bmnemonic\b",
     ],
     "exfil_endpoints": [
-        r"discord(?:app)?\.com/api/webhooks", r"api\.telegram\.org/bot", r"\bngrok\b", r"pipedream\.net|webhook\.site|requestbin|interact\.sh|oast\.",
+        r"discord(?:app)?\.com/api/webhooks",
+        r"api\.telegram\.org/bot",
+        r"\bngrok\b",
+        r"pipedream\.net|webhook\.site|requestbin|interact\.sh|oast\.",
         r"\b(?!(?:127|10|0)\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)(?:\d{1,3}\.){3}\d{1,3}:\d{2,5}\b",  # public raw IP:port
     ],
-    "persistence": [r"\bcrontab\b", r"\.bashrc\b|\.zshrc\b|\.profile\b", r"CurrentVersion\\\\Run", r"\bschtasks\b", r"LaunchAgents"],
-    "download_exec": [r"\bcurl\s+[^|]*\|\s*(?:ba)?sh", r"\bwget\s+[^|;]*(?:\||&&)\s*(?:ba)?sh", r"\bchmod\s+\+x\b", r"Invoke-WebRequest|DownloadString|iwr\s"],
-    "obfuscation": [r"_0x[0-9a-f]{4,6}", r"\bString\.fromCharCode\s*\(", r"\\u00[0-9a-f]{2}(?:\\u00[0-9a-f]{2}){8,}", r"\bmarshal\.loads\b|\bzlib\.decompress\b"],
+    "persistence": [
+        r"\bcrontab\b",
+        r"\.bashrc\b|\.zshrc\b|\.profile\b",
+        r"CurrentVersion\\\\Run",
+        r"\bschtasks\b",
+        r"LaunchAgents",
+    ],
+    "download_exec": [
+        r"\bcurl\s+[^|]*\|\s*(?:ba)?sh",
+        r"\bwget\s+[^|;]*(?:\||&&)\s*(?:ba)?sh",
+        r"\bchmod\s+\+x\b",
+        r"Invoke-WebRequest|DownloadString|iwr\s",
+    ],
+    "obfuscation": [
+        r"_0x[0-9a-f]{4,6}",
+        r"\bString\.fromCharCode\s*\(",
+        r"\\u00[0-9a-f]{2}(?:\\u00[0-9a-f]{2}){8,}",
+        r"\bmarshal\.loads\b|\bzlib\.decompress\b",
+    ],
 }
-_COMPILED = {k: [re.compile(p, re.I if k in ("browser_data", "crypto_wallets") else 0) for p in v] for k, v in PATTERNS.items()}
+_COMPILED = {
+    k: [re.compile(p, re.I if k in ("browser_data", "crypto_wallets") else 0) for p in v]
+    for k, v in PATTERNS.items()
+}
 B64_RUN = re.compile(r"[A-Za-z0-9+/]{200,}={0,2}")
 WS = re.compile(r"\s+")
 HEX_RUN = re.compile(r"\b[0-9a-fA-F]{200,}\b")
-SETUP_CMDCLASS = re.compile(r"cmdclass\s*=|class\s+\w+\s*\(\s*(?:install|develop|egg_info|build_py|sdist)\s*\)")
+SETUP_CMDCLASS = re.compile(
+    r"cmdclass\s*=|class\s+\w+\s*\(\s*(?:install|develop|egg_info|build_py|sdist)\s*\)"
+)
 NODE_ENTRY = re.compile(r"\bnode\s+([\w./-]+\.(?:c|m)?js)\b|\bnode\s+([\w./-]+)")
 
 
@@ -76,17 +149,27 @@ def shannon_entropy(data: bytes) -> float:
 
 
 def _is_binary(head: bytes) -> bool:
-    return head[:4] in (b"\x7fELF", b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe") or head[:2] == b"MZ"
+    return (
+        head[:4] in (b"\x7fELF", b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe")
+        or head[:2] == b"MZ"
+    )
 
 
 def _package_root(files: list[Path], root: Path) -> Path:
     """Find the directory holding package.json / setup.py / pyproject.toml (shallowest)."""
-    marks = [f for f in files if f.name in ("package.json", "setup.py", "pyproject.toml", "PKG-INFO", "setup.cfg")]
+    marks = [
+        f for f in files if f.name in ("package.json", "setup.py", "pyproject.toml", "PKG-INFO", "setup.cfg")
+    ]
     marks.sort(key=lambda p: len(p.parts))
     return marks[0].parent if marks else root
 
 
 PKG_INFO_FIELD = re.compile(r"^([A-Za-z-]+): (.*)$", re.M)
+
+
+def _first(fields: dict[str, list[str]], key: str) -> str | None:
+    vals = fields.get(key)
+    return vals[0] if vals else None
 
 
 def read_manifest(files: list[Path], pkg_root: Path) -> dict:
@@ -99,8 +182,11 @@ def read_manifest(files: list[Path], pkg_root: Path) -> dict:
             repo = d.get("repository")
             deps = d.get("dependencies")
             m = {
-                "name": d.get("name"), "version": d.get("version"), "description": d.get("description"),
-                "repository": repo.get("url") if isinstance(repo, dict) else repo, "homepage": d.get("homepage"),
+                "name": d.get("name"),
+                "version": d.get("version"),
+                "description": d.get("description"),
+                "repository": repo.get("url") if isinstance(repo, dict) else repo,
+                "homepage": d.get("homepage"),
                 "license": d.get("license") if isinstance(d.get("license"), str) else None,
                 "author": d["author"].get("name") if isinstance(d.get("author"), dict) else d.get("author"),
                 "n_dependencies": len(deps) if isinstance(deps, dict) else 0,
@@ -108,7 +194,9 @@ def read_manifest(files: list[Path], pkg_root: Path) -> dict:
         except (json.JSONDecodeError, AttributeError):
             pass
     else:
-        info = next((f for f in sorted(files, key=lambda p: len(p.parts)) if f.name in ("PKG-INFO", "METADATA")), None)
+        info = next(
+            (f for f in sorted(files, key=lambda p: len(p.parts)) if f.name in ("PKG-INFO", "METADATA")), None
+        )
         if info is not None:
             head = info.read_text("utf-8", "replace").split("\n\n", 1)[0]
             fields: dict[str, list[str]] = {}
@@ -116,12 +204,16 @@ def read_manifest(files: list[Path], pkg_root: Path) -> dict:
                 fields.setdefault(k.lower(), []).append(v.strip())
             urls = fields.get("project-url", []) + fields.get("home-page", [])
             m = {
-                "name": (fields.get("name") or [None])[0], "version": (fields.get("version") or [None])[0],
-                "description": (fields.get("summary") or [None])[0],
-                "repository": next((u.split(",", 1)[-1].strip() for u in urls if "github.com" in u or "gitlab.com" in u), None),
-                "homepage": (fields.get("home-page") or [None])[0],
-                "license": (fields.get("license") or [None])[0],
-                "author": (fields.get("author") or fields.get("author-email") or [None])[0],
+                "name": _first(fields, "name"),
+                "version": _first(fields, "version"),
+                "description": _first(fields, "summary"),
+                "repository": next(
+                    (u.split(",", 1)[-1].strip() for u in urls if "github.com" in u or "gitlab.com" in u),
+                    None,
+                ),
+                "homepage": _first(fields, "home-page"),
+                "license": _first(fields, "license"),
+                "author": _first(fields, "author") or _first(fields, "author-email"),
                 "n_dependencies": len(fields.get("requires-dist", [])),
             }
     m["has_readme"] = any(f.name.lower().startswith("readme") for f in files)
@@ -222,7 +314,15 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
                     if len(snippets) < 40:
                         line_no = text.count("\n", 0, m.start()) + 1
                         line = lines[line_no - 1] if line_no - 1 < len(lines) else ""
-                        snippets.append({"file": rel, "line": line_no, "category": cat, "install": is_install, "text": line[:300]})
+                        snippets.append(
+                            {
+                                "file": rel,
+                                "line": line_no,
+                                "category": cat,
+                                "install": is_install,
+                                "text": line[:300],
+                            }
+                        )
             feats[f"n_{cat}"] += hits
             file_hits += hits
             if is_install:
@@ -242,7 +342,9 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
             "has_install_hook": int(bool(hooks)),
             "n_install_hooks": len(hooks),
             "install_hook_runs_node": int(any("node" in v for v in hooks.values())),
-            "install_hook_shell": int(any(re.search(r"curl|wget|sh\s|bash|powershell|\|\|", v) for v in hooks.values())),
+            "install_hook_shell": int(
+                any(re.search(r"curl|wget|sh\s|bash|powershell|\|\|", v) for v in hooks.values())
+            ),
             "setup_py_present": int(setup_py in files),
             "setup_py_custom_cmd": setup_custom,
             "n_pth_files": len(pth_files),
@@ -263,10 +365,23 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
         }
     )
     # prioritise install-time and high-signal snippets for the UI
-    order = ["exfil_endpoints", "download_exec", "credential_files", "ssh_keys", "browser_data", "crypto_wallets", "child_process", "eval"]
-    snippets.sort(key=lambda s: (not s["install"], order.index(s["category"]) if s["category"] in order else 99))
+    order = [
+        "exfil_endpoints",
+        "download_exec",
+        "credential_files",
+        "ssh_keys",
+        "browser_data",
+        "crypto_wallets",
+        "child_process",
+        "eval",
+    ]
+    snippets.sort(
+        key=lambda s: (not s["install"], order.index(s["category"]) if s["category"] in order else 99)
+    )
     return {
-        "features": feats, "manifest": read_manifest(files, pkg_root), "snippets": snippets[:20],
+        "features": feats,
+        "manifest": read_manifest(files, pkg_root),
+        "snippets": snippets[:20],
         "file_hashes": sorted(set(file_hashes))[:500],
         "code_text": "\n\n".join(encoder_parts)[:20000],
     }

@@ -30,14 +30,16 @@ def parse_rss(xml_text: str) -> list[tuple[str, str | None, datetime | None]]:
         if not parts or not parts[0]:
             continue
         pub = item.findtext("pubDate")
-        out.append((parts[0], parts[1] if len(parts) > 1 else None, parsedate_to_datetime(pub) if pub else None))
+        out.append(
+            (parts[0], parts[1] if len(parts) > 1 else None, parsedate_to_datetime(pub) if pub else None)
+        )
     return out
 
 
 def _pick_file(urls: list[dict]) -> dict | None:
     """Prefer the sdist (carries setup.py, where install-time payloads live), else any wheel."""
     sdists = [u for u in urls if u.get("packagetype") == "sdist"]
-    return (sdists or urls or [None])[0]
+    return next(iter(sdists or urls), None)
 
 
 def normalize(project: dict, version_doc: dict) -> dict:
@@ -55,7 +57,10 @@ def normalize(project: dict, version_doc: dict) -> dict:
     prev = timed[idx - 1] if idx > 0 else None
     f = _pick_file(version_doc.get("urls") or [])
     urls = info.get("project_urls") or {}
-    repo = next((u for k, u in urls.items() if any(s in k.lower() for s in ("source", "repo", "code", "github"))), None)
+    repo = next(
+        (u for k, u in urls.items() if any(s in k.lower() for s in ("source", "repo", "code", "github"))),
+        None,
+    )
     repo = repo or next((u for u in urls.values() if "github.com" in u or "gitlab.com" in u), None)
     return {
         "description": info.get("summary") or "",
@@ -72,7 +77,9 @@ def normalize(project: dict, version_doc: dict) -> dict:
         "this_version_time": first_upload(version),
         "prev_version_time": first_upload(prev) if prev else None,
         "scripts": {},
-        "dependencies": sorted({m.group(0).lower() for d in info.get("requires_dist") or [] if (m := REQ_NAME.match(d))}),
+        "dependencies": sorted(
+            {m.group(0).lower() for d in info.get("requires_dist") or [] if (m := REQ_NAME.match(d))}
+        ),
         "tarball_url": f["url"] if f else None,
         "hash": "sha256:" + f["digests"]["sha256"] if f else "",
         "unpacked_size": f.get("size") if f else None,
@@ -88,6 +95,7 @@ async def handle(client: httpx.AsyncClient, name: str, version: str | None, on_n
     if not project:
         return False
     version = version or project["info"]["version"]
+    vdoc: dict | None
     if version == project["info"]["version"]:
         vdoc = project
     else:
@@ -96,7 +104,11 @@ async def handle(client: httpx.AsyncClient, name: str, version: str | None, on_n
             return False
     meta = normalize(project, vdoc)
     canonical = project["info"]["name"]
-    published = datetime.fromisoformat(meta["this_version_time"].replace("Z", "+00:00")) if meta["this_version_time"] else datetime.now(UTC)
+    published = (
+        datetime.fromisoformat(meta["this_version_time"].replace("Z", "+00:00"))
+        if meta["this_version_time"]
+        else datetime.now(UTC)
+    )
     rid, new = db.upsert_release("pypi", canonical, version, published, meta, meta["tarball_url"])
     if new:
         on_new(rid, "pypi", canonical, version)

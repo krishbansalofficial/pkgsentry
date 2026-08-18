@@ -75,7 +75,12 @@ def attack_types(f: dict, item: dict) -> list[str]:
         t.append("install-hook")
     if f.get("ts_lev", 4) <= 2 or f.get("ts_affix") or f.get("ts_sep_swap") or f.get("ts_scope_squat"):
         t.append("typosquat")
-    if f.get("n_credential_files") or f.get("n_ssh_keys") or f.get("n_browser_data") or f.get("n_crypto_wallets"):
+    if (
+        f.get("n_credential_files")
+        or f.get("n_ssh_keys")
+        or f.get("n_browser_data")
+        or f.get("n_crypto_wallets")
+    ):
         t.append("credential-stealer")
     if f.get("n_download_exec"):
         t.append("downloader")
@@ -92,16 +97,27 @@ def build(raw: Path = RAW) -> pd.DataFrame:
     for r in loaded:
         item, res = r["item"], r["res"]
         f = vector.build(item["ecosystem"], item["name"], res)
-        recs.append({
-            "ecosystem": item["ecosystem"], "name": item["name"], "version": item["version"],
-            "date": pd.Timestamp(item.get("date") or "2000-01-01"), "label": int(item["label"]),
-            "source": item.get("source"), "category": item.get("category"), "is_ood": item.get("category") == "ood",
-            "is_hard": item.get("source") == "hard", "fp": fingerprint(res, item), "hashes": res.get("file_hashes") or [],
-            "code_text": res.get("code_text", ""), "guarddog_issues": res.get("guarddog_issues"),
-            "attack_types": attack_types(f, item) if item["label"] else [],
-            "in": item["in"], "ts_target": f.pop("_ts_target", None),
-            **{f"f_{k}": v for k, v in f.items()},
-        })
+        recs.append(
+            {
+                "ecosystem": item["ecosystem"],
+                "name": item["name"],
+                "version": item["version"],
+                "date": pd.Timestamp(item.get("date") or "2000-01-01"),
+                "label": int(item["label"]),
+                "source": item.get("source"),
+                "category": item.get("category"),
+                "is_ood": item.get("category") == "ood",
+                "is_hard": item.get("source") == "hard",
+                "fp": fingerprint(res, item),
+                "hashes": res.get("file_hashes") or [],
+                "code_text": res.get("code_text", ""),
+                "guarddog_issues": res.get("guarddog_issues"),
+                "attack_types": attack_types(f, item) if item["label"] else [],
+                "in": item["in"],
+                "ts_target": f.pop("_ts_target", None),
+                **{f"f_{k}": v for k, v in f.items()},
+            }
+        )
     df = pd.DataFrame(recs)
 
     # dedup on fingerprint; same code with both labels = ambiguous (e.g. compromised lib vs clean), drop
@@ -131,7 +147,10 @@ def build(raw: Path = RAW) -> pd.DataFrame:
         else:
             by_name[k] = i
     roots = [dsu.find(i) for i in range(len(df))]
-    df["campaign"] = [f"m{r}" if df.at[i, "label"] == 1 else f"b:{df.at[i, 'ecosystem']}:{df.at[i, 'name'].lower()}" for i, r in enumerate(roots)]
+    df["campaign"] = [
+        f"m{r}" if df.at[i, "label"] == 1 else f"b:{df.at[i, 'ecosystem']}:{df.at[i, 'name'].lower()}"
+        for i, r in enumerate(roots)
+    ]
     return df.drop(columns=["hashes"])
 
 
@@ -145,11 +164,21 @@ def X(df: pd.DataFrame, cols: list[str]) -> np.ndarray:
 
 def campaign_sizes(df: pd.DataFrame) -> dict:
     s = df[df.label == 1].groupby("campaign").size()
-    return {"n_campaigns": int(s.size), "largest": int(s.max()) if s.size else 0, "singletons": int((s == 1).sum())}
+    return {
+        "n_campaigns": int(s.size),
+        "largest": int(s.max()) if s.size else 0,
+        "singletons": int((s == 1).sum()),
+    }
 
 
 def summary(df: pd.DataFrame) -> dict:
     d: dict = defaultdict(dict)
     for (eco, lab), n in df.groupby(["ecosystem", "label"]).size().items():
         d[eco]["malicious" if lab else "benign"] = int(n)
-    return {"rows": len(df), "by_ecosystem": dict(d), "ood": int(df.is_ood.sum()), "hard_negatives": int(df.is_hard.sum()), **campaign_sizes(df)}
+    return {
+        "rows": len(df),
+        "by_ecosystem": dict(d),
+        "ood": int(df.is_ood.sum()),
+        "hard_negatives": int(df.is_hard.sum()),
+        **campaign_sizes(df),
+    }

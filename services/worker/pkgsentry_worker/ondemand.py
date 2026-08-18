@@ -21,7 +21,14 @@ async def _one(c, eco: str, name: str, version: str | None, found: list) -> None
 
         meta = npm.normalize(doc, v)
         t = (doc.get("time") or {}).get(v)
-        rid, _new = db.upsert_release("npm", name, v, datetime.fromisoformat(t.replace("Z", "+00:00")) if t else None, meta, meta["tarball_url"])
+        rid, _new = db.upsert_release(
+            "npm",
+            name,
+            v,
+            datetime.fromisoformat(t.replace("Z", "+00:00")) if t else None,
+            meta,
+            meta["tarball_url"],
+        )
         found.append((rid, "npm", name, v))
     else:
         await pypi.handle(c, name, version, lambda *a: found.append(a))

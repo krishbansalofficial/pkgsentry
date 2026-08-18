@@ -35,7 +35,9 @@ def _integrity_hex(dist: dict) -> str:
 def _people(v) -> list[str]:
     if not isinstance(v, list):
         return []
-    return sorted({(p.get("name") or p.get("email") or "") if isinstance(p, dict) else str(p) for p in v} - {""})
+    return sorted(
+        {(p.get("name") or p.get("email") or "") if isinstance(p, dict) else str(p) for p in v} - {""}
+    )
 
 
 def _repo_url(v) -> str | None:
@@ -59,7 +61,9 @@ def normalize(doc: dict, version: str) -> dict:
         "repository": _repo_url(man.get("repository") or doc.get("repository")),
         "homepage": man.get("homepage"),
         "license": man.get("license") if isinstance(man.get("license"), str) else None,
-        "author": (man.get("author") or {}).get("name") if isinstance(man.get("author"), dict) else man.get("author"),
+        "author": (man.get("author") or {}).get("name")
+        if isinstance(man.get("author"), dict)
+        else man.get("author"),
         "maintainers": _people(man.get("maintainers")),
         "prev_maintainers": _people(prev_man.get("maintainers")) if prev else None,
         "publisher": (man.get("_npmUser") or {}).get("name"),
@@ -102,7 +106,7 @@ async def handle_change(client: httpx.AsyncClient, name: str, on_new) -> int:
 async def poll_forever(client: httpx.AsyncClient, on_new, interval: float = 20, batch: int = 1000) -> None:
     since = db.kv_get(SEQ_KEY)
     if since is None:
-        info = await get_json(client, "https://replicate.npmjs.com/registry/")
+        info = await get_json(client, "https://replicate.npmjs.com/registry/") or {}
         since = str(info["update_seq"])  # start at "now"; history comes from the training corpus
         db.kv_set(SEQ_KEY, since)
     sem = asyncio.Semaphore(12)
@@ -117,9 +121,13 @@ async def poll_forever(client: httpx.AsyncClient, on_new, interval: float = 20, 
 
     while True:
         try:
-            data = await get_json(client, CHANGES, params={"since": since, "limit": batch})
+            data = await get_json(client, CHANGES, params={"since": since, "limit": batch}) or {}
             results = data.get("results") or []
-            names = list(dict.fromkeys(r["id"] for r in results if not r.get("deleted") and not r["id"].startswith("_design")))
+            names = list(
+                dict.fromkeys(
+                    r["id"] for r in results if not r.get("deleted") and not r["id"].startswith("_design")
+                )
+            )
             new = sum(await asyncio.gather(*(one(n) for n in names)))
             since = str(data.get("last_seq", since))
             db.kv_set(SEQ_KEY, since)

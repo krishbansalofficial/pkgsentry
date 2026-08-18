@@ -28,7 +28,10 @@ def safe(s: str) -> str:
 
 
 async def registry_rows(days: int) -> list[dict]:
-    dd = {(r["ecosystem"], r["name"].lower()) for r in map(json.loads, (ROOT / "datadog.jsonl").read_text().splitlines())}
+    dd = {
+        (r["ecosystem"], r["name"].lower())
+        for r in map(json.loads, (ROOT / "datadog.jsonl").read_text().splitlines())
+    }
     with db.conn() as c:
         recs = c.execute(
             "SELECT id, ecosystem, name, versions, published_at FROM osv_mal WHERE published_at > now() - make_interval(days => %s)",
@@ -48,16 +51,38 @@ async def registry_rows(days: int) -> list[dict]:
                         for v in r["versions"]:
                             if doc and v in (doc.get("versions") or {}) and "security" not in v:
                                 m = npm.normalize(doc, v)
-                                out.append({"ecosystem": "npm", "name": r["name"], "version": v, "url": m["tarball_url"], "hash": m["hash"],
-                                            "date": r["published_at"].date().isoformat(), "osv_id": r["id"], "registry_meta": m})
+                                out.append(
+                                    {
+                                        "ecosystem": "npm",
+                                        "name": r["name"],
+                                        "version": v,
+                                        "url": m["tarball_url"],
+                                        "hash": m["hash"],
+                                        "date": r["published_at"].date().isoformat(),
+                                        "osv_id": r["id"],
+                                        "registry_meta": m,
+                                    }
+                                )
                                 return
                     else:
                         for v in r["versions"]:
-                            vdoc = await get_json(c, f"https://pypi.org/pypi/{quote(r['name'])}/{quote(v)}/json")
+                            vdoc = await get_json(
+                                c, f"https://pypi.org/pypi/{quote(r['name'])}/{quote(v)}/json"
+                            )
                             if vdoc and vdoc.get("urls"):
                                 m = pypi.normalize(vdoc, vdoc)
-                                out.append({"ecosystem": "pypi", "name": r["name"], "version": v, "url": m["tarball_url"], "hash": m["hash"],
-                                            "date": r["published_at"].date().isoformat(), "osv_id": r["id"], "registry_meta": m})
+                                out.append(
+                                    {
+                                        "ecosystem": "pypi",
+                                        "name": r["name"],
+                                        "version": v,
+                                        "url": m["tarball_url"],
+                                        "hash": m["hash"],
+                                        "date": r["published_at"].date().isoformat(),
+                                        "osv_id": r["id"],
+                                        "registry_meta": m,
+                                    }
+                                )
                                 return
                 except Exception as e:
                     print(f"skip {r['name']}: {e}", flush=True)
@@ -82,18 +107,36 @@ async def main(days: int) -> None:
     for r in rows:
         stem = f"{safe(r['name'])}-{safe(r['version'])}"
         fetch.append({"url": r["url"], "hash": r["hash"], "out": f"ood_pkgs/{r['ecosystem']}/{stem}.x"})
-        manifest.append({**r, "label": 1, "source": "osv-registry", "category": "ood", "in": f"ood_pkgs/{r['ecosystem']}/{stem}.x",
-                         "out": f"out/ood/{r['ecosystem']}/{stem}.json.z"})
-    from pkgsentry_core.storage import s3
+        manifest.append(
+            {
+                **r,
+                "label": 1,
+                "source": "osv-registry",
+                "category": "ood",
+                "in": f"ood_pkgs/{r['ecosystem']}/{stem}.x",
+                "out": f"out/ood/{r['ecosystem']}/{stem}.json.z",
+            }
+        )
     from pkgsentry_core.config import settings
+    from pkgsentry_core.storage import s3
 
     for r in live_rows():
         stem = f"{safe(r['name'])}-{safe(r['version'])}"
         dest = ROOT / f"ood_pkgs/{r['ecosystem']}/{stem}.x"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        s3().download_file(settings().s3_bucket, r["tarball_key"], str(dest))  # neutered bytes, never opened on host
-        manifest.append({**{k: r[k] for k in ("ecosystem", "name", "version", "osv_id", "date")}, "label": 1, "source": "osv-live",
-                         "category": "ood", "in": f"ood_pkgs/{r['ecosystem']}/{stem}.x", "out": f"out/ood/{r['ecosystem']}/{stem}.json.z"})
+        s3().download_file(
+            settings().s3_bucket, r["tarball_key"], str(dest)
+        )  # neutered bytes, never opened on host
+        manifest.append(
+            {
+                **{k: r[k] for k in ("ecosystem", "name", "version", "osv_id", "date")},
+                "label": 1,
+                "source": "osv-live",
+                "category": "ood",
+                "in": f"ood_pkgs/{r['ecosystem']}/{stem}.x",
+                "out": f"out/ood/{r['ecosystem']}/{stem}.json.z",
+            }
+        )
     (ROOT / "ood_fetch.jsonl").write_text("\n".join(json.dumps(x) for x in fetch))
     (ROOT / "ood.jsonl").write_text("\n".join(json.dumps(x, default=str) for x in manifest))
     print(f"ood: {len(rows)} from registry, {len(manifest) - len(rows)} from live feed", flush=True)

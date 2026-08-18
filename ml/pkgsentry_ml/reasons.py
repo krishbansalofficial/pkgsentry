@@ -72,8 +72,19 @@ def describe(name: str, value: float, target: str | None = None) -> str:
 def from_contributions(contribs: dict[str, float], values: dict, k: int = 5) -> list[dict]:
     """Top-k positive contributions -> [{feature, text, weight}]."""
     top = sorted(((n, c) for n, c in contribs.items() if c > 0), key=lambda x: -x[1])[:k]
-    return [{"feature": n, "text": describe(n, float(values.get(n) or 0), values.get("_ts_target")), "weight": round(c, 4)} for n, c in top]
+    return [
+        {
+            "feature": n,
+            "text": describe(n, float(values.get(n) or 0), values.get("_ts_target")),
+            "weight": round(c, 4),
+        }
+        for n, c in top
+    ]
 
 
 def from_context(ctx: dict) -> list[dict]:
-    return [{"feature": k, "text": t, "weight": None, "context": True} for k, t in CONTEXT_TEMPLATES.items() if ctx.get(k)]
+    return [
+        {"feature": k, "text": t, "weight": None, "context": True}
+        for k, t in CONTEXT_TEMPLATES.items()
+        if ctx.get(k)
+    ]

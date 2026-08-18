@@ -8,7 +8,12 @@ from .config import settings
 @lru_cache
 def s3():
     s = settings()
-    return boto3.client("s3", endpoint_url=s.s3_endpoint, aws_access_key_id=s.s3_access_key, aws_secret_access_key=s.s3_secret_key)
+    return boto3.client(
+        "s3",
+        endpoint_url=s.s3_endpoint,
+        aws_access_key_id=s.s3_access_key,
+        aws_secret_access_key=s.s3_secret_key,
+    )
 
 
 def ensure_bucket() -> None:

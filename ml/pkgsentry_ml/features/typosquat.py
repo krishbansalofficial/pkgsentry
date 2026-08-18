@@ -9,9 +9,40 @@ from rapidfuzz.distance import Levenshtein
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
-_POS = {c: (r, i) for r, row in enumerate(ROWS) for i, c in enumerate(row)} | {str(d): (-1, (d - 1) % 10) for d in range(10)}
-AFFIXES = ("js", "py", "node", "python", "dev", "lib", "utils", "util", "cli", "api", "sdk", "core", "pkg", "tool", "tools",
-           "plugin", "helper", "helpers", "client", "beta", "next", "pro", "official", "secure", "fix", "patch", "2", "3", "x")
+_POS = {c: (r, i) for r, row in enumerate(ROWS) for i, c in enumerate(row)} | {
+    str(d): (-1, (d - 1) % 10) for d in range(10)
+}
+AFFIXES = (
+    "js",
+    "py",
+    "node",
+    "python",
+    "dev",
+    "lib",
+    "utils",
+    "util",
+    "cli",
+    "api",
+    "sdk",
+    "core",
+    "pkg",
+    "tool",
+    "tools",
+    "plugin",
+    "helper",
+    "helpers",
+    "client",
+    "beta",
+    "next",
+    "pro",
+    "official",
+    "secure",
+    "fix",
+    "patch",
+    "2",
+    "3",
+    "x",
+)
 SEP = re.compile(r"[-_.]+")
 
 
@@ -64,7 +95,7 @@ def _strip_affix(n: str) -> list[str]:
             if n.endswith(a):
                 out.append(n[: -len(a)].rstrip("-_."))
             if n.startswith(a):
-                out.append(n[len(a):].lstrip("-_."))
+                out.append(n[len(a) :].lstrip("-_."))
     return out
 
 
@@ -74,24 +105,52 @@ def features(name: str, ecosystem: str) -> dict:
     n = normalize(name, ecosystem)
     scoped = n.startswith("@") and "/" in n
     bare = n.split("/", 1)[1] if scoped else n
-    out: dict = {"name_len": len(bare), "name_is_scoped": int(scoped), "name_digits": sum(c.isdigit() for c in bare),
-           "name_seps": len(SEP.findall(bare))}
+    out: dict = {
+        "name_len": len(bare),
+        "name_is_scoped": int(scoped),
+        "name_digits": sum(c.isdigit() for c in bare),
+        "name_seps": len(SEP.findall(bare)),
+    }
     if not names:
-        return out | {"ts_lev": float("nan"), "ts_kbd": float("nan"), "ts_affix": 0, "ts_sep_swap": 0, "ts_scope_squat": 0, "ts_target_rank": float("nan")}
-    cands = [x for x in process.extract(bare, names, scorer=Levenshtein.distance, limit=6, score_cutoff=3) if x[0] != n and x[0] != bare]
+        return out | {
+            "ts_lev": float("nan"),
+            "ts_kbd": float("nan"),
+            "ts_affix": 0,
+            "ts_sep_swap": 0,
+            "ts_scope_squat": 0,
+            "ts_target_rank": float("nan"),
+        }
+    cands = [
+        x
+        for x in process.extract(bare, names, scorer=Levenshtein.distance, limit=6, score_cutoff=3)
+        if x[0] != n and x[0] != bare
+    ]
     lev, target = (cands[0][1], cands[0][0]) if cands else (99, None)
     kbd = min((keyboard_distance(bare, c[0]) for c in cands), default=99.0)
     affix_target = next((s for s in _strip_affix(bare) if s in rank and s != n), None)
     squashed = bare.replace("-", "").replace("_", "").replace(".", "")
-    sep_swap = next((x for x in names if x not in (n, bare) and x.replace("-", "").replace("_", "").replace(".", "") == squashed), None) if len(squashed) > 3 else None
-    out.update({
-        "ts_lev": float(min(lev, 4)),
-        "ts_kbd": float(min(kbd, 4)),
-        "ts_affix": int(affix_target is not None),
-        "ts_sep_swap": int(sep_swap is not None),
-        # "@evil/lodash": popular bare name under an unrelated scope
-        "ts_scope_squat": int(scoped and bare in rank and n not in rank),
-        "ts_target_rank": float(rank.get(target or affix_target or sep_swap or "", 10_000)),
-    })
+    sep_swap = (
+        next(
+            (
+                x
+                for x in names
+                if x not in (n, bare) and x.replace("-", "").replace("_", "").replace(".", "") == squashed
+            ),
+            None,
+        )
+        if len(squashed) > 3
+        else None
+    )
+    out.update(
+        {
+            "ts_lev": float(min(lev, 4)),
+            "ts_kbd": float(min(kbd, 4)),
+            "ts_affix": int(affix_target is not None),
+            "ts_sep_swap": int(sep_swap is not None),
+            # "@evil/lodash": popular bare name under an unrelated scope
+            "ts_scope_squat": int(scoped and bare in rank and n not in rank),
+            "ts_target_rank": float(rank.get(target or affix_target or sep_swap or "", 10_000)),
+        }
+    )
     out["_ts_target"] = target or affix_target or sep_swap  # for reasons, not a model feature
     return out

@@ -17,7 +17,9 @@ def live_metrics() -> dict:
                         FILTER (WHERE r.published_at IS NOT NULL) AS discover_p50
                FROM scores s JOIN releases r ON r.id = s.release_id"""
         ).fetchone()
-        span = c.execute("SELECT extract(epoch FROM max(scored_at) - min(scored_at)) / 3600 AS h FROM scores").fetchone()
+        span = c.execute(
+            "SELECT extract(epoch FROM max(scored_at) - min(scored_at)) / 3600 AS h FROM scores"
+        ).fetchone()
         prec = c.execute(
             """SELECT count(*) FILTER (WHERE l.label = 'malicious') AS tp, count(*) AS reviewed
                FROM labels l JOIN scores s ON s.release_id = l.release_id WHERE s.score >= %s""",

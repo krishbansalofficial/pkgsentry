@@ -23,7 +23,9 @@ def job_key(ecosystem: str, name: str, version: str) -> str:
 
 def enqueue(release_id: int, ecosystem: str, name: str, version: str) -> None:
     try:
-        analyze_release.configure(queueing_lock=job_key(ecosystem, name, version)).defer(release_id=release_id)
+        analyze_release.configure(queueing_lock=job_key(ecosystem, name, version)).defer(
+            release_id=release_id
+        )
     except procrastinate.exceptions.AlreadyEnqueued:
         pass  # idempotent: same release already waiting
 
@@ -68,9 +70,17 @@ def analyze_release(release_id: int) -> None:
                reasons=EXCLUDED.reasons, scored_at=now()""",
             (release_id, scored.score, scored.model_version, Jsonb(scored.reasons)),
         )
-        c.execute("UPDATE releases SET status='scored', tarball_key=%s, error=NULL WHERE id=%s", (key, release_id))
+        c.execute(
+            "UPDATE releases SET status='scored', tarball_key=%s, error=NULL WHERE id=%s", (key, release_id)
+        )
         c.execute("SELECT pg_notify('scored', %s)", (str(release_id),))
-    log.info("analyze.scored", release_id=release_id, name=rel["name"], score=round(scored.score, 4), secs=round(time.monotonic() - t0, 2))
+    log.info(
+        "analyze.scored",
+        release_id=release_id,
+        name=rel["name"],
+        score=round(scored.score, 4),
+        secs=round(time.monotonic() - t0, 2),
+    )
     if scored.score >= settings().alert_threshold:
         from .alerts import notify_watchers
 

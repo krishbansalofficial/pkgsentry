@@ -9,8 +9,12 @@ def install_hook(f: dict) -> float:
 
 def install_hook_network(f: dict) -> float:
     hook = install_hook(f)
-    net = (f.get("install_network", 0) + f.get("install_download_exec", 0) + f.get("install_exfil_endpoints", 0)
-           + f.get("install_child_process", 0))
+    net = (
+        f.get("install_network", 0)
+        + f.get("install_download_exec", 0)
+        + f.get("install_exfil_endpoints", 0)
+        + f.get("install_child_process", 0)
+    )
     return hook * (0.5 + 0.5 * float(net > 0)) if hook else 0.25 * float(f.get("n_network", 0) > 0)
 
 
@@ -27,7 +31,17 @@ def combined(f: dict) -> float:
     z += 2.0 * install_hook(f)
     z += 1.5 * min(f.get("install_network", 0) + f.get("install_child_process", 0), 3) / 3
     z += 2.0 * min(f.get("n_exfil_endpoints", 0), 2) / 2
-    z += 1.5 * min(f.get("n_credential_files", 0) + f.get("n_ssh_keys", 0) + f.get("n_browser_data", 0) + f.get("n_crypto_wallets", 0), 3) / 3
+    z += (
+        1.5
+        * min(
+            f.get("n_credential_files", 0)
+            + f.get("n_ssh_keys", 0)
+            + f.get("n_browser_data", 0)
+            + f.get("n_crypto_wallets", 0),
+            3,
+        )
+        / 3
+    )
     z += 1.0 * min(f.get("n_download_exec", 0), 1)
     z += 1.0 * min(f.get("n_obfuscation", 0), 3) / 3
     z += 1.0 * typosquat_only(f)

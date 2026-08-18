@@ -43,9 +43,23 @@ def _collate(tok):
     return f
 
 
-def train(texts: list[str], labels: list[int], out_dir: Path, epochs: int = 2, bs: int = 8, accum: int = 4,
-          lr: float = 2e-5, save_every: int = 100, seed: int = 0, log=print):
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
+def train(
+    texts: list[str],
+    labels: list[int],
+    out_dir: Path,
+    epochs: int = 2,
+    bs: int = 8,
+    accum: int = 4,
+    lr: float = 2e-5,
+    save_every: int = 100,
+    seed: int = 0,
+    log=print,
+):
+    from transformers import (
+        AutoModelForSequenceClassification,
+        AutoTokenizer,
+        get_linear_schedule_with_warmup,
+    )
 
     out_dir.mkdir(parents=True, exist_ok=True)
     final = out_dir / "final"
@@ -104,12 +118,23 @@ def train(texts: list[str], labels: list[int], out_dir: Path, epochs: int = 2, b
                 if step % 20 == 0:
                     log(f"encoder: step {step}/{total} loss {loss.item() * accum:.4f}")
                 if step % save_every == 0:
-                    torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
-                                "scaler": scaler.state_dict(), "step": step, "rng": torch.get_rng_state()}, ckpt)
+                    torch.save(
+                        {
+                            "model": model.state_dict(),
+                            "opt": opt.state_dict(),
+                            "sched": sched.state_dict(),
+                            "scaler": scaler.state_dict(),
+                            "step": step,
+                            "rng": torch.get_rng_state(),
+                        },
+                        ckpt,
+                    )
     model.save_pretrained(final)
     tok.save_pretrained(final)
     ckpt.unlink(missing_ok=True)
-    (out_dir / "train_meta.json").write_text(json.dumps({"steps": step, "n": len(texts), "epochs": epochs, "bs": bs, "accum": accum, "lr": lr}))
+    (out_dir / "train_meta.json").write_text(
+        json.dumps({"steps": step, "n": len(texts), "epochs": epochs, "bs": bs, "accum": accum, "lr": lr})
+    )
     return final
 
 
@@ -139,9 +164,13 @@ def export_onnx(model_dir: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     ex = tok(["const x = require('child_process');"], return_tensors="pt", padding=True)
     torch.onnx.export(
-        model, (ex["input_ids"], ex["attention_mask"]), str(dest / "encoder.onnx"),
-        input_names=["input_ids", "attention_mask"], output_names=["logits"],
+        model,
+        (ex["input_ids"], ex["attention_mask"]),
+        str(dest / "encoder.onnx"),
+        input_names=["input_ids", "attention_mask"],
+        output_names=["logits"],
         dynamic_axes={"input_ids": {0: "b", 1: "s"}, "attention_mask": {0: "b", 1: "s"}, "logits": {0: "b"}},
-        opset_version=17, dynamo=False,
+        opset_version=17,
+        dynamo=False,
     )
     tok.backend_tokenizer.save(str(dest / "tokenizer.json"))

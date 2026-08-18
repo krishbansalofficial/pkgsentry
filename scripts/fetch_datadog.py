@@ -4,6 +4,7 @@ The zips stay AES-encrypted (password "infected") and are never opened on the ho
 the sandbox analyzer is the only thing that decrypts them.
 Usage: python scripts/fetch_datadog.py [repo_dir] [selected_list] [out_dir]
 """
+
 import re
 import subprocess
 import sys
@@ -14,7 +15,9 @@ selected = Path(sys.argv[2] if len(sys.argv) > 2 else "data/raw/datadog_selected
 out = Path(sys.argv[3] if len(sys.argv) > 3 else "data/raw/datadog_zips")
 
 want = {line.strip() for line in selected.read_text().splitlines() if line.strip()}
-tree = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "HEAD"], capture_output=True, text=True, check=True)
+tree = subprocess.run(
+    ["git", "-C", str(repo), "ls-tree", "-r", "HEAD"], capture_output=True, text=True, check=True
+)  # noqa: S603, S607  # fixed argv, local git
 oids = {}
 for line in tree.stdout.splitlines():
     meta, path = line.split("\t", 1)
@@ -29,7 +32,9 @@ def safe(path: str) -> Path:
 
 todo = [(p, o) for p, o in oids.items() if not safe(p).exists()]
 print(f"{len(oids)} selected, {len(todo)} to write", flush=True)
-proc = subprocess.Popen(["git", "-C", str(repo), "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+proc = subprocess.Popen(
+    ["git", "-C", str(repo), "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+)  # noqa: S603, S607
 for i, (path, oid) in enumerate(todo):
     proc.stdin.write(f"{oid}\n".encode())
     proc.stdin.flush()

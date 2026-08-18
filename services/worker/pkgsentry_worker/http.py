@@ -24,7 +24,9 @@ async def get(client: httpx.AsyncClient, url: str, *, attempts: int = 6, **kw) -
             if r.status_code not in (429, 500, 502, 503, 504):
                 r.raise_for_status()
         retry_after = r.headers.get("retry-after") if r is not None else None
-        delay = float(retry_after) if retry_after and retry_after.isdigit() else random.uniform(0, min(60, 2**i))
+        delay = (
+            float(retry_after) if retry_after and retry_after.isdigit() else random.uniform(0, min(60, 2**i))
+        )
         log.info("http.backoff", url=url, status=getattr(r, "status_code", None), delay=round(delay, 2))
         await asyncio.sleep(delay)
     raise RuntimeError(f"giving up on {url}")
@@ -36,4 +38,6 @@ async def get_json(client: httpx.AsyncClient, url: str, **kw) -> dict | None:
 
 
 def client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(headers=UA, timeout=30, follow_redirects=True, limits=httpx.Limits(max_connections=32))
+    return httpx.AsyncClient(
+        headers=UA, timeout=30, follow_redirects=True, limits=httpx.Limits(max_connections=32)
+    )

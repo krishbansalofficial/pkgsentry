@@ -13,7 +13,9 @@ _pool: ConnectionPool | None = None
 def pool() -> ConnectionPool:
     global _pool
     if _pool is None:
-        _pool = ConnectionPool(settings().database_url, min_size=1, max_size=10, kwargs={"row_factory": dict_row}, open=True)
+        _pool = ConnectionPool(
+            settings().database_url, min_size=1, max_size=10, kwargs={"row_factory": dict_row}, open=True
+        )
     return _pool
 
 
@@ -44,7 +46,9 @@ def kv_set(key: str, value: str) -> None:
         )
 
 
-def upsert_release(ecosystem: str, name: str, version: str, published_at, metadata: dict, tarball_url: str | None) -> tuple[int, bool]:
+def upsert_release(
+    ecosystem: str, name: str, version: str, published_at, metadata: dict, tarball_url: str | None
+) -> tuple[int, bool]:
     """Returns (release_id, is_new). Idempotent on (ecosystem, name, version)."""
     from psycopg.types.json import Jsonb
 
@@ -58,6 +62,7 @@ def upsert_release(ecosystem: str, name: str, version: str, published_at, metada
         if row:
             return row["id"], True
         row = c.execute(
-            "SELECT id FROM releases WHERE ecosystem=%s AND name=%s AND version=%s", (ecosystem, name, version)
+            "SELECT id FROM releases WHERE ecosystem=%s AND name=%s AND version=%s",
+            (ecosystem, name, version),
         ).fetchone()
         return row["id"], False

@@ -65,8 +65,9 @@ def _unzip_encrypted(archive: Path, dest: Path, budget: _Budget) -> list[Path]:
     and enforce the byte/file budget. The tmpfs size limit bounds a bomb while it is being written."""
     dest.mkdir(parents=True, exist_ok=True)
     p = subprocess.run(  # noqa: S603  # fixed argv, no shell
-        ["unzip", "-qq", "-o", "-P", ZIP_PASSWORDS[0].decode(), str(archive), "-d", str(dest)],
-        capture_output=True, timeout=120,
+        ["unzip", "-qq", "-o", "-P", ZIP_PASSWORDS[0].decode(), str(archive), "-d", str(dest)],  # noqa: S607  # image-fixed PATH
+        capture_output=True,
+        timeout=120,
     )
     if p.returncode not in (0, 1):  # 1 = warnings (e.g. stripped ../ paths)
         raise ExtractionError(f"unzip rc={p.returncode}: {p.stderr[:200]!r}")
@@ -144,7 +145,14 @@ def extract(archive: Path, dest: Path, depth: int = 0, budget: _Budget | None = 
             files = _extract_zip(data, dest, budget)
         else:
             files = _extract_tar(data, dest, budget)
-    except (zipfile.BadZipFile, tarfile.TarError, RuntimeError, EOFError, OSError, subprocess.TimeoutExpired) as e:
+    except (
+        zipfile.BadZipFile,
+        tarfile.TarError,
+        RuntimeError,
+        EOFError,
+        OSError,
+        subprocess.TimeoutExpired,
+    ) as e:
         raise ExtractionError(f"cannot read archive: {e}") from e
     if depth >= MAX_DEPTH:
         return files

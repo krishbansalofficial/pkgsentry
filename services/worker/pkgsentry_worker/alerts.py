@@ -41,8 +41,10 @@ def notify_watchers(release_id: int) -> int:
     sent = 0
     url = f"{settings().public_base_url}/package/{rel['ecosystem']}/{rel['name']}/{rel['version']}"
     reasons = "".join(f"<li>{html.escape(r['text'])}</li>" for r in (rel["reasons"] or [])[:5])
-    body = (f"<p><b>{html.escape(rel['name'])}@{html.escape(rel['version'])}</b> ({rel['ecosystem']}) scored "
-            f"<b>{rel['score']:.2f}</b> malware risk.</p><ul>{reasons}</ul><p><a href=\"{html.escape(url)}\">Details</a></p>")
+    body = (
+        f"<p><b>{html.escape(rel['name'])}@{html.escape(rel['version'])}</b> ({rel['ecosystem']}) scored "
+        f'<b>{rel["score"]:.2f}</b> malware risk.</p><ul>{reasons}</ul><p><a href="{html.escape(url)}">Details</a></p>'
+    )
     for w in watchers:
         channel = f"email:{w['email']}"
         with db.conn() as c:

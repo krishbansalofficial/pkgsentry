@@ -1,15 +1,15 @@
 """Sandbox entrypoint. Only ever runs inside the pkgsentry-sandbox container.
 
-  fetch <url> <hash_algo:hexdigest|-> <out_file.x>  network ON, downloads bytes only (XOR-neutered)
-  analyze <archive> <out_json> [--guarddog <eco>]   network OFF
-  batch <manifest.jsonl> [--guarddog]               network OFF, many archives (training data)
-  fetchbatch <manifest.jsonl>                       network ON, many downloads, no analysis
+fetch <url> <hash_algo:hexdigest|-> <out_file.x>  network ON, downloads bytes only (XOR-neutered)
+analyze <archive> <out_json> [--guarddog <eco>]   network OFF
+batch <manifest.jsonl> [--guarddog]               network OFF, many archives (training data)
+fetchbatch <manifest.jsonl>                       network ON, many downloads, no analysis
 """
 
 import contextlib
 import hashlib
-import os
 import json
+import os
 import shutil
 import signal
 import subprocess
@@ -35,7 +35,7 @@ def fetch(url: str, expected: str, out: Path) -> None:
         raise SystemExit(f"refusing to fetch from {u.hostname!r}")
     algo, _, digest = expected.partition(":") if expected != "-" else ("sha256", "", "")
     h = hashlib.new(algo)
-    req = urllib.request.Request(url, headers={"User-Agent": "pkgsentry-sandbox"})
+    req = urllib.request.Request(url, headers={"User-Agent": "pkgsentry-sandbox"})  # noqa: S310  # https + allowlist checked above
     with urllib.request.urlopen(req, timeout=60) as r, out.open("wb") as f:  # noqa: S310  # https + host allowlist above
         n = 0
         while chunk := r.read(1 << 16):
@@ -77,8 +77,10 @@ def run_guarddog(path: Path, ecosystem: str) -> dict:
     eco = "npm" if ecosystem == "npm" else "pypi"
     try:
         p = subprocess.run(  # noqa: S603  # fixed argv, no shell
-            ["guarddog", eco, "scan", str(path), "--output-format", "json"],
-            capture_output=True, text=True, timeout=PER_ITEM_TIMEOUT,
+            ["guarddog", eco, "scan", str(path), "--output-format", "json"],  # noqa: S607  # image-fixed PATH
+            capture_output=True,
+            text=True,
+            timeout=PER_ITEM_TIMEOUT,
         )
         res = json.loads(p.stdout or "{}")
         issues = res.get("issues", 0)
@@ -102,7 +104,11 @@ def analyze(archive: Path, guarddog_eco: str | None = None, transform: str | Non
 
             for d in [work, *[p for p in work.rglob("*") if p.is_dir()]]:
                 d.chmod(0o755)
-            changed = tf.obfuscate(files) if transform == "obfuscate" else tf.hook_to_runtime(files, _package_root(files, work))
+            changed = (
+                tf.obfuscate(files)
+                if transform == "obfuscate"
+                else tf.hook_to_runtime(files, _package_root(files, work))
+            )
             if not changed:
                 return {"error": "transform not applicable"}
         result = analyze_tree(files, work)
@@ -131,7 +137,9 @@ def batch(manifest: Path, guarddog: bool) -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
         signal.alarm(PER_ITEM_TIMEOUT * (3 if guarddog else 1))
         try:
-            res = analyze(base / item["in"], item.get("ecosystem") if guarddog else None, item.get("transform"))
+            res = analyze(
+                base / item["in"], item.get("ecosystem") if guarddog else None, item.get("transform")
+            )
         except TimeoutError:
             res = {"error": "timeout"}
         finally:

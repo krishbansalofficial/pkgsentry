@@ -24,7 +24,9 @@ def _calib_by_time(train: pd.DataFrame, frac: float = 0.2) -> tuple[pd.DataFrame
     return train[train.date < cut], train[train.date >= cut]
 
 
-def _calib_by_campaign(train: pd.DataFrame, frac: float = 0.2, seed: int = 0) -> tuple[pd.DataFrame, pd.DataFrame]:
+def _calib_by_campaign(
+    train: pd.DataFrame, frac: float = 0.2, seed: int = 0
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     rng = np.random.default_rng(seed)
     camps = train["campaign"].unique()
     held = set(rng.choice(camps, size=int(len(camps) * frac), replace=False))
@@ -58,7 +60,13 @@ def cross_ecosystem(df: pd.DataFrame, train_eco: str) -> Split:
     base = df[~df.is_ood]
     test_eco = "pypi" if train_eco == "npm" else "npm"
     tr, ca = _calib_by_campaign(base[base.ecosystem == train_eco])
-    return Split(f"cross:{train_eco}->{test_eco}", tr, ca, base[base.ecosystem == test_eco], f"train {train_eco}, test {test_eco}")
+    return Split(
+        f"cross:{train_eco}->{test_eco}",
+        tr,
+        ca,
+        base[base.ecosystem == test_eco],
+        f"train {train_eco}, test {test_eco}",
+    )
 
 
 def ood_split(df: pd.DataFrame) -> Split:
@@ -70,7 +78,13 @@ def ood_split(df: pd.DataFrame) -> Split:
 
 
 def all_splits(df: pd.DataFrame) -> list[Split]:
-    return [time_split(df), campaign_split(df), cross_ecosystem(df, "npm"), cross_ecosystem(df, "pypi"), ood_split(df)]
+    return [
+        time_split(df),
+        campaign_split(df),
+        cross_ecosystem(df, "npm"),
+        cross_ecosystem(df, "pypi"),
+        ood_split(df),
+    ]
 
 
 def monthly(test: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:

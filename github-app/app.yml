@@ -1,0 +1,10 @@
+# GitHub App manifest. Read-only except PR comments.
+name: PkgSentry
+description: Scores new npm/PyPI dependencies in pull requests for malware risk.
+default_events:
+  - pull_request
+default_permissions:
+  contents: read
+  metadata: read
+  pull_requests: write   # needed only to post/edit the single PkgSentry comment
+public: false

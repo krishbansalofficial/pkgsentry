@@ -24,3 +24,5 @@ test-results/
 *.log
 .DS_Store
 mlflow.db
+github-app/lib/
+*.pem

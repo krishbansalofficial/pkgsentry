@@ -10,7 +10,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     session({ session, token }) {
       const login = (token.login as string | undefined) ?? null;
-      const admins = (process.env.ADMIN_USERS ?? "").toLowerCase().split(",").map((s) => s.trim());
+      const admins = (process.env.ADMIN_USERS ?? "")
+        .toLowerCase()
+        .split(",")
+        .map((s) => s.trim());
       return { ...session, user: { ...session.user, login, isAdmin: !!login && admins.includes(login.toLowerCase()) } };
     },
   },

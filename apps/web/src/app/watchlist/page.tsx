@@ -33,7 +33,12 @@ export default async function Watchlist() {
   const u = await currentUser();
   if (!u?.login) {
     return (
-      <form action={async () => { "use server"; await signIn("github", { redirectTo: "/watchlist" }); }}>
+      <form
+        action={async () => {
+          "use server";
+          await signIn("github", { redirectTo: "/watchlist" });
+        }}
+      >
         <p className="mb-3 text-zinc-400">Sign in to get an email when a package you depend on publishes a risky release.</p>
         <button className="rounded-md bg-white px-3 py-1.5 font-medium text-zinc-900">Sign in with GitHub</button>
       </form>
@@ -59,7 +64,13 @@ export default async function Watchlist() {
         <label className="sr-only" htmlFor="pkg">
           Package name
         </label>
-        <input id="pkg" name="name" required placeholder="package name" className="flex-1 rounded-md border border-white/15 bg-zinc-900 px-2 py-1.5 font-mono text-sm" />
+        <input
+          id="pkg"
+          name="name"
+          required
+          placeholder="package name"
+          className="flex-1 rounded-md border border-white/15 bg-zinc-900 px-2 py-1.5 font-mono text-sm"
+        />
         <button className="rounded-md bg-emerald-500 px-3 py-1.5 text-sm font-medium text-zinc-950">Watch</button>
       </form>
       <ul className="mt-6 divide-y divide-white/5 rounded-lg border border-white/10">

@@ -74,7 +74,13 @@ export default async function PackagePage({ params }: { params: Promise<{ eco: s
               registry
             </a>
             {(d.osv_ids ?? []).slice(0, 3).map((id) => (
-              <a key={id} className="text-amber-300 underline" href={`https://osv.dev/vulnerability/${id}`} target="_blank" rel="noopener noreferrer">
+              <a
+                key={id}
+                className="text-amber-300 underline"
+                href={`https://osv.dev/vulnerability/${id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {id}
               </a>
             ))}
@@ -199,7 +205,10 @@ export default async function PackagePage({ params }: { params: Promise<{ eco: s
           {(history ?? []).map((h) => (
             <li key={h.id} className="flex items-center gap-4 px-3 py-2">
               <RiskBadge score={h.score} />
-              <Link href={packageHref(h)} className={`font-mono ${h.version === d.version ? "text-white" : "text-zinc-400"} hover:underline`}>
+              <Link
+                href={packageHref(h)}
+                className={`font-mono ${h.version === d.version ? "text-white" : "text-zinc-400"} hover:underline`}
+              >
                 {h.version}
               </Link>
               <LabelBadge label={h.label} />

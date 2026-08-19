@@ -35,12 +35,22 @@ export async function Nav() {
         </ul>
         <div className="ml-auto text-sm">
           {user?.login ? (
-            <form action={async () => { "use server"; await signOut(); }}>
+            <form
+              action={async () => {
+                "use server";
+                await signOut();
+              }}
+            >
               <span className="mr-3 text-zinc-400">@{user.login}</span>
               <button className="text-zinc-300 underline-offset-4 hover:underline">Sign out</button>
             </form>
           ) : (
-            <form action={async () => { "use server"; await signIn("github"); }}>
+            <form
+              action={async () => {
+                "use server";
+                await signIn("github");
+              }}
+            >
               <button className="rounded-md bg-white px-3 py-1 font-medium text-zinc-900 hover:bg-zinc-200">Sign in with GitHub</button>
             </form>
           )}

@@ -33,9 +33,8 @@ export default async function Home() {
           Catch malicious packages minutes after they are published.
         </h1>
         <p className="mt-4 max-w-2xl text-lg text-zinc-400">
-          PkgSentry watches every new npm and PyPI release, unpacks it in a locked-down sandbox, extracts static signals
-          (install hooks, exfiltration, obfuscation, typosquats) and scores it with a LightGBM + code-encoder ensemble.
-          Nothing is ever executed.
+          PkgSentry watches every new npm and PyPI release, unpacks it in a locked-down sandbox, extracts static signals (install hooks,
+          exfiltration, obfuscation, typosquats) and scores it with a LightGBM + code-encoder ensemble. Nothing is ever executed.
         </p>
         <div className="mt-6 flex gap-3">
           <Link href="/feed" className="rounded-md bg-emerald-500 px-4 py-2 font-medium text-zinc-950 hover:bg-emerald-400">

@@ -18,12 +18,18 @@ export default async function Dashboard() {
   const l = s?.live ?? {};
   const tiles: [string, string][] = [
     ["Releases scored / hour (avg)", fmtNum(l.releases_scored_per_hour_avg)],
-    ["Ingest → score p50 / p90", l.ingest_to_score_seconds_p50 != null ? `${fmtNum(l.ingest_to_score_seconds_p50)}s / ${fmtNum(l.ingest_to_score_seconds_p90)}s` : "—"],
+    [
+      "Ingest → score p50 / p90",
+      l.ingest_to_score_seconds_p50 != null ? `${fmtNum(l.ingest_to_score_seconds_p50)}s / ${fmtNum(l.ingest_to_score_seconds_p90)}s` : "—",
+    ],
     ["Queue backlog", fmtNum(s?.pending)],
     ["Live alert precision", pct(l.alert_precision)],
     ["OSV MAL since start", fmtNum(l.osv_mal_since_start)],
     ["OSV coverage (flagged)", pct(l.osv_coverage_flagged)],
-    ["Lead vs OSV p50 / p90", l.detection_lead_vs_osv_hours_p50 != null ? `${l.detection_lead_vs_osv_hours_p50}h / ${l.detection_lead_vs_osv_hours_p90}h` : "—"],
+    [
+      "Lead vs OSV p50 / p90",
+      l.detection_lead_vs_osv_hours_p50 != null ? `${l.detection_lead_vs_osv_hours_p50}h / ${l.detection_lead_vs_osv_hours_p90}h` : "—",
+    ],
     ["Alerts reviewed", fmtNum(l.alerts_reviewed)],
   ];
   return (
@@ -43,8 +49,8 @@ export default async function Dashboard() {
         <LatencyChart data={s?.latency_by_hour ?? []} />
       </div>
       <p className="text-xs text-zinc-500">
-        Lead vs OSV = OSV publication time minus our first alert, for OSV MAL records published after ingestion started (positive means we were
-        earlier).
+        Lead vs OSV = OSV publication time minus our first alert, for OSV MAL records published after ingestion started (positive means we
+        were earlier).
       </p>
     </div>
   );

@@ -16,10 +16,14 @@ async function label(formData: FormData) {
   const id = Number(formData.get("id"));
   const value = String(formData.get("label"));
   if (!Number.isInteger(id) || !["malicious", "benign"].includes(value)) throw new Error("bad input");
-  await apiAuthed(`/api/labels/${id}`, { login: u.login }, {
-    method: "POST",
-    body: JSON.stringify({ label: value, note: String(formData.get("note") ?? "").slice(0, 2000) || null }),
-  });
+  await apiAuthed(
+    `/api/labels/${id}`,
+    { login: u.login },
+    {
+      method: "POST",
+      body: JSON.stringify({ label: value, note: String(formData.get("note") ?? "").slice(0, 2000) || null }),
+    },
+  );
   revalidatePath("/review");
 }
 
@@ -54,7 +58,12 @@ export default async function Review() {
               <label className="sr-only" htmlFor={`note-${r.id}`}>
                 Note
               </label>
-              <input id={`note-${r.id}`} name="note" placeholder="note (optional)" className="min-w-48 flex-1 rounded-md border border-white/15 bg-zinc-900 px-2 py-1 text-sm" />
+              <input
+                id={`note-${r.id}`}
+                name="note"
+                placeholder="note (optional)"
+                className="min-w-48 flex-1 rounded-md border border-white/15 bg-zinc-900 px-2 py-1 text-sm"
+              />
               <button name="label" value="malicious" className="rounded-md bg-red-600 px-3 py-1 text-sm font-medium hover:bg-red-500">
                 Confirm malicious
               </button>

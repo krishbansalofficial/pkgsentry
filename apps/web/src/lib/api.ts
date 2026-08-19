@@ -13,11 +13,7 @@ export async function apiGet<T>(path: string, revalidate = 15): Promise<T | null
   }
 }
 
-export async function apiAuthed<T>(
-  path: string,
-  user: { login: string; email?: string | null },
-  init: RequestInit = {},
-): Promise<T> {
+export async function apiAuthed<T>(path: string, user: { login: string; email?: string | null }, init: RequestInit = {}): Promise<T> {
   const r = await fetch(`${API_URL}${path}`, {
     ...init,
     cache: "no-store",

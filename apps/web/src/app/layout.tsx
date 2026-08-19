@@ -15,7 +15,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className="dark">
       <body className={`${sans.variable} ${mono.variable} min-h-screen bg-zinc-950 text-zinc-100 antialiased`}>
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:px-2 focus:text-black">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:px-2 focus:text-black"
+        >
           Skip to content
         </a>
         <Nav />
@@ -23,7 +26,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
         </main>
         <footer className="mx-auto max-w-6xl px-4 py-10 text-xs text-zinc-500">
-          Static analysis only — package code is never executed. Scores are model output, not verdicts; only human-confirmed detections are published.
+          Static analysis only — package code is never executed. Scores are model output, not verdicts; only human-confirmed detections are
+          published.
         </footer>
       </body>
     </html>

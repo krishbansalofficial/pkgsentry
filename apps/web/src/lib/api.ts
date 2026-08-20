@@ -25,6 +25,6 @@ export async function apiAuthed<T>(path: string, user: { login: string; email?: 
       ...(init.headers ?? {}),
     },
   });
-  if (!r.ok) throw new Error(`API ${r.status}: ${await r.text()}`);
+  if (!r.ok) throw new Error(`API ${r.status}`); // body deliberately not included (may reach error sinks)
   return (r.status === 204 ? null : await r.json()) as T;
 }

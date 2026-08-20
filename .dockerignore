@@ -1,0 +1,8 @@
+data
+.venv
+**/node_modules
+**/.next
+mlruns
+mlflow.db
+**/__pycache__
+.git

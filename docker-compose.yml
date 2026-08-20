@@ -1,5 +1,19 @@
-# `docker compose up` runs the whole system locally.
+# `docker compose up` runs the whole system locally: postgres, S3-compatible storage, migrations + seed data,
+# API, pollers, analysis workers (which start sandbox containers via the docker socket) and the web app.
 name: pkgsentry
+x-py: &py
+  build: {context: ., dockerfile: infra/Dockerfile.python}
+  image: pkgsentry-py:latest
+  environment: &env
+    DATABASE_URL: postgresql://pkgsentry:pkgsentry@postgres:5432/pkgsentry
+    S3_ENDPOINT: http://s3:8333
+    S3_BUCKET: pkgsentry
+    MODEL_DIR: /app/ml/models/current
+    WORK_DIR: /var/lib/pkgsentry-work
+    CORS_ORIGINS: http://localhost:3000
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -15,6 +29,49 @@ services:
     command: server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=1024
     ports: ["9000:8333"]
     volumes: [s3data:/data]
+
+  sandbox-image:  # builds pkgsentry-sandbox:latest for the workers to launch
+    build: {context: sandbox}
+    image: pkgsentry-sandbox:latest
+    entrypoint: ["true"]
+
+  migrate:
+    <<: *py
+    depends_on:
+      postgres: {condition: service_healthy}
+      s3: {condition: service_started}
+    command: sh -c "python -m pkgsentry_worker.main migrate && python scripts/seed.py"
+
+  api:
+    <<: *py
+    command: uvicorn pkgsentry_api.main:app --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+    volumes: ["./ml/models:/app/ml/models:ro"]
+
+  poller:
+    <<: *py
+    command: python -m pkgsentry_worker.main poll
+
+  worker:
+    <<: *py
+    command: python -m pkgsentry_worker.main work 6
+    volumes:
+      - ./ml/models:/app/ml/models:ro
+      - /var/run/docker.sock:/var/run/docker.sock   # starts sibling sandbox containers
+      - /var/lib/pkgsentry-work:/var/lib/pkgsentry-work  # same path on host and in worker (bind-mount source)
+
+  web:
+    build: {context: apps/web, args: {NEXT_PUBLIC_API_URL: "http://localhost:8000"}}
+    environment:
+      API_URL: http://api:8000
+      API_INTERNAL_TOKEN: dev-internal-token
+      ADMIN_USERS: ${ADMIN_USERS:-krishbansalofficial}
+      AUTH_SECRET: ${AUTH_SECRET:-local-dev-secret-change-me}
+      AUTH_GITHUB_ID: ${AUTH_GITHUB_ID:-}
+      AUTH_GITHUB_SECRET: ${AUTH_GITHUB_SECRET:-}
+      AUTH_TRUST_HOST: "true"
+    ports: ["3000:3000"]
+    depends_on: [api]
 
 volumes:
   pgdata:

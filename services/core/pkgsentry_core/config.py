@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     sandbox_image: str = "pkgsentry-sandbox:latest"
     sandbox_timeout_s: int = 120
+    # when the worker itself runs in a container and starts sibling sandbox containers via the docker socket,
+    # scratch dirs must live on a path that is identical on host and worker (see docker-compose.yml)
+    work_dir: str | None = None
     model_dir: str = "ml/models/current"
     bluesky_handle: str | None = None
     bluesky_app_password: str | None = None

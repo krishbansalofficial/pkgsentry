@@ -41,7 +41,7 @@ def analyze_release(release_id: int) -> None:
     try:
         if not rel["tarball_url"]:
             raise RuntimeError("no downloadable artifact")
-        with tempfile.TemporaryDirectory(prefix="pkgsentry-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="pkgsentry-", dir=settings().work_dir) as tmp:
             work = Path(tmp)
             sandbox.fetch(work, rel["tarball_url"], meta.get("hash", ""))
             key = f"{rel['ecosystem']}/{rel['name']}/{rel['version']}/pkg.x"

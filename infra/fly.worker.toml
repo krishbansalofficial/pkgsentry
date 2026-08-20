@@ -1,0 +1,20 @@
+# Pollers + analysis workers. Never auto-stopped (no http service), so the feed is never missed.
+# Runs its own dockerd inside the Fly Machine (a Firecracker VM) to launch sandbox containers.
+app = "pkgsentry-worker"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile.worker"
+
+[env]
+  ENV = "production"
+  MODEL_DIR = "/app/ml/models/current"
+  WORK_DIR = "/var/lib/pkgsentry-work"
+
+[processes]
+  worker = "/app/infra/worker-entrypoint.sh"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "2048mb"
+  processes = ["worker"]

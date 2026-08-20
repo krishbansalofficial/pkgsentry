@@ -1,0 +1,13 @@
+# Fly worker: dockerd + pollers + workers in one Machine. dockerd runs the sandbox image.
+FROM docker:27-dind
+RUN apk add --no-cache python3 py3-pip bash
+WORKDIR /app
+COPY pyproject.toml ./
+COPY services services
+COPY ml/pkgsentry_ml ml/pkgsentry_ml
+COPY ml/data ml/data
+COPY sandbox sandbox
+COPY scripts scripts
+COPY infra/worker-entrypoint.sh infra/worker-entrypoint.sh
+RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir . && chmod +x infra/worker-entrypoint.sh
+ENV PATH=/venv/bin:$PATH

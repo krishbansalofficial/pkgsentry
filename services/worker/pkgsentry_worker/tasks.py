@@ -43,6 +43,8 @@ def analyze_release(release_id: int) -> None:
             raise RuntimeError("no downloadable artifact")
         with tempfile.TemporaryDirectory(prefix="pkgsentry-", dir=settings().work_dir) as tmp:
             work = Path(tmp)
+            # sandbox runs as uid 10001: it may create files here but not list the dir
+            work.chmod(0o733)
             sandbox.fetch(work, rel["tarball_url"], meta.get("hash", ""))
             key = f"{rel['ecosystem']}/{rel['name']}/{rel['version']}/pkg.x"
             put_file(key, str(work / "pkg.x"))

@@ -23,6 +23,7 @@ def main() -> None:
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     setup_logging()
     init_sentry(settings().sentry_dsn)
+    settings().assert_production_safe()
     cmd = sys.argv[1] if len(sys.argv) > 1 else "poll"
     if cmd == "migrate":
         db.migrate()

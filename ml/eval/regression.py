@@ -24,7 +24,9 @@ TOLERANCE = 0.02
 def score() -> float:
     df = pd.read_csv(FROZEN)
     names = json.loads((MODEL / "features.json").read_text())
-    X = np.column_stack([df[f"f_{n}"].astype(float) if f"f_{n}" in df else np.full(len(df), np.nan) for n in names])
+    X = np.column_stack(
+        [df[f"f_{n}"].astype(float) if f"f_{n}" in df else np.full(len(df), np.nan) for n in names]
+    )
     p = lgb.Booster(model_file=str(MODEL / "lgbm.txt")).predict(X)
     return float(average_precision_score(df.label, p))
 

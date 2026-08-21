@@ -42,7 +42,7 @@ for app in pkgsentry-api pkgsentry-worker; do
     ADMIN_USERS=<your github login> SENTRY_DSN="${SENTRY_DSN:-}" RESEND_API_KEY="${RESEND_API_KEY:-}" \
     BLUESKY_HANDLE="${BLUESKY_HANDLE:-}" BLUESKY_APP_PASSWORD="${BLUESKY_APP_PASSWORD:-}"
 done
-fly deploy -c infra/fly.api.toml --dockerfile infra/Dockerfile.python .
+fly deploy -c infra/fly.api.toml --dockerfile infra/Dockerfile.python --build-target api .
 fly deploy -c infra/fly.worker.toml --dockerfile infra/Dockerfile.worker .
 fly logs -a pkgsentry-worker   # expect npm.poll / pypi.poll / analyze.scored lines
 ```

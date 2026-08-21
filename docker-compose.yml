@@ -2,9 +2,11 @@
 # API, pollers, analysis workers (which start sandbox containers via the docker socket) and the web app.
 name: pkgsentry
 x-py: &py
-  build: {context: ., dockerfile: infra/Dockerfile.python}
+  build: {context: ., dockerfile: infra/Dockerfile.python, target: api}
   image: pkgsentry-py:latest
   environment: &env
+    ENV: ${ENV:-dev}  # anything but "dev" makes the API refuse the default secrets below
+    API_INTERNAL_TOKEN: ${API_INTERNAL_TOKEN:-dev-internal-token}
     DATABASE_URL: postgresql://pkgsentry:pkgsentry@postgres:5432/pkgsentry
     S3_ENDPOINT: http://s3:8333
     S3_BUCKET: pkgsentry
@@ -18,7 +20,7 @@ services:
   postgres:
     image: postgres:16-alpine
     environment: {POSTGRES_USER: pkgsentry, POSTGRES_PASSWORD: pkgsentry, POSTGRES_DB: pkgsentry}
-    ports: ["5433:5432"]
+    ports: ["127.0.0.1:5433:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: {test: ["CMD", "pg_isready", "-U", "pkgsentry"], interval: 3s, retries: 20}
 
@@ -27,7 +29,7 @@ services:
   s3:
     image: chrislusf/seaweedfs:latest
     command: server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=1024
-    ports: ["9000:8333"]
+    ports: ["127.0.0.1:9000:8333"]
     volumes: [s3data:/data]
 
   sandbox-image:  # builds pkgsentry-sandbox:latest for the workers to launch
@@ -45,32 +47,48 @@ services:
   api:
     <<: *py
     command: uvicorn pkgsentry_api.main:app --host 0.0.0.0 --port 8000
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes: ["./ml/models:/app/ml/models:ro"]
 
   poller:
     <<: *py
     command: python -m pkgsentry_worker.main poll
 
+  # Only the proxy sees the docker socket; it exposes container endpoints and nothing else
+  # (no images, exec, volumes, networks, swarm, system). Residual risk documented in SECURITY.md.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    environment: {CONTAINERS: 1, POST: 1, IMAGES: 0, EXEC: 0, VOLUMES: 0, NETWORKS: 0, BUILD: 0, SYSTEM: 0, INFO: 1}
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+
   worker:
     <<: *py
-    command: python -m pkgsentry_worker.main work 6
+    build: {context: ., dockerfile: infra/Dockerfile.python, target: worker}
+    image: pkgsentry-worker:latest
+    command: python -m pkgsentry_worker.main work 4
+    environment:
+      <<: *env
+      DOCKER_HOST: tcp://docker-proxy:2375
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      docker-proxy: {condition: service_started}
     volumes:
       - ./ml/models:/app/ml/models:ro
-      - /var/run/docker.sock:/var/run/docker.sock   # starts sibling sandbox containers
-      - /var/lib/pkgsentry-work:/var/lib/pkgsentry-work  # same path on host and in worker (bind-mount source)
+      # same path on host and in worker (bind-mount source for sandbox jobs); each job uses its own
+      # 0700 TemporaryDirectory inside it, removed when the job ends
+      - /var/lib/pkgsentry-work:/var/lib/pkgsentry-work
 
   web:
     build: {context: apps/web, args: {NEXT_PUBLIC_API_URL: "http://localhost:8000"}}
     environment:
       API_URL: http://api:8000
-      API_INTERNAL_TOKEN: dev-internal-token
+      API_INTERNAL_TOKEN: ${API_INTERNAL_TOKEN:-dev-internal-token}
       ADMIN_USERS: ${ADMIN_USERS:-krishbansalofficial}
       AUTH_SECRET: ${AUTH_SECRET:-local-dev-secret-change-me}
       AUTH_GITHUB_ID: ${AUTH_GITHUB_ID:-}
       AUTH_GITHUB_SECRET: ${AUTH_GITHUB_SECRET:-}
       AUTH_TRUST_HOST: "true"
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
     depends_on: [api]
 
 volumes:

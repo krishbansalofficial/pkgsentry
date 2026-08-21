@@ -4,5 +4,5 @@ export async function register() {
   if (!dsn) return;
   const Sentry = await import("@sentry/nextjs");
   const { scrub } = await import("@/lib/sentry-scrub");
-  Sentry.init({ dsn, tracesSampleRate: 0.05, beforeSend: scrub });
+  Sentry.init({ dsn, tracesSampleRate: 0.05, beforeSend: scrub, beforeSendTransaction: scrub });
 }

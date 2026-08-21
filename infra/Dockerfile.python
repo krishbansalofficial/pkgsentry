@@ -1,8 +1,6 @@
-# API + worker image (one image, different commands). The worker talks to the host docker daemon
-# to start sibling sandbox containers; it never unpacks packages itself.
-FROM python:3.11-slim
+# Shared base; `--target api` (default) or `--target worker`. Both run as non-root.
+FROM python:3.11-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
-RUN apt-get update && apt-get install -y --no-install-recommends docker.io && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY pyproject.toml ./
 COPY services services
@@ -11,6 +9,16 @@ COPY ml/data ml/data
 COPY ml/eval/results ml/eval/results
 COPY sandbox/analyzer sandbox/analyzer
 COPY scripts scripts
-RUN pip install .
+RUN pip install . && useradd -r -u 10002 -m pkgsentry
+
+# The worker starts sibling sandbox containers through a restricted docker-socket proxy (DOCKER_HOST),
+# so it needs only the docker CLI, never the raw socket or root.
+FROM base AS worker
+RUN apt-get update && apt-get install -y --no-install-recommends docker.io && rm -rf /var/lib/apt/lists/*
+USER pkgsentry
+CMD ["python", "-m", "pkgsentry_worker.main", "work", "4"]
+
+FROM base AS api
+USER pkgsentry
 EXPOSE 8000
 CMD ["uvicorn", "pkgsentry_api.main:app", "--host", "0.0.0.0", "--port", "8000"]

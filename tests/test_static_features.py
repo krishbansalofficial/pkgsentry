@@ -202,3 +202,9 @@ def test_encoder_text_prefers_install_files(tmp_path):
     assert (
         "INSTALL_CODE" in r["code_text"] and "[install]" in r["code_text"] and "OTHER" not in r["code_text"]
     )
+
+
+def test_bom_package_json_still_detects_hooks(tmp_path):
+    pj = b"\xef\xbb\xbf" + json.dumps({"scripts": {"postinstall": "node i.js"}}).encode()
+    f = feats(tmp_path, {"p/package.json": pj, "p/i.js": "x"})["features"]
+    assert f["has_install_hook"] == 1

@@ -61,7 +61,7 @@ def obfuscate(files: list[Path]) -> int:
 def hook_to_runtime(files: list[Path], pkg_root: Path) -> int:
     pj = pkg_root / "package.json"
     if pj in files:
-        d = json.loads(pj.read_text("utf-8", "replace"))
+        d = json.loads(pj.read_text("utf-8-sig", "replace"))
         scripts = d.get("scripts") or {}
         targets = []
         for h in HOOKS:

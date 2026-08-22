@@ -142,6 +142,8 @@ def batch(manifest: Path, guarddog: bool) -> None:
             )
         except TimeoutError:
             res = {"error": "timeout"}
+        except Exception as e:  # one malformed sample must not kill the batch
+            res = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
         finally:
             signal.alarm(0)
         out.write_bytes(dump_result(res))

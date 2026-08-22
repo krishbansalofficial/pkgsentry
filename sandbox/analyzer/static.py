@@ -178,7 +178,7 @@ def read_manifest(files: list[Path], pkg_root: Path) -> dict:
     pj = pkg_root / "package.json"
     if pj in files:
         try:
-            d = json.loads(pj.read_text("utf-8", "replace"))
+            d = json.loads(pj.read_text("utf-8-sig", "replace"))
             repo = d.get("repository")
             deps = d.get("dependencies")
             m = {
@@ -239,7 +239,7 @@ def analyze_tree(files: list[Path], root: Path) -> dict:
     pkg_json = pkg_root / "package.json"
     if pkg_json in files:
         try:
-            pj = json.loads(pkg_json.read_text("utf-8", "replace"))
+            pj = json.loads(pkg_json.read_text("utf-8-sig", "replace"))  # npm strips a BOM; so must we
             scripts = pj.get("scripts") or {}
             if isinstance(scripts, dict):
                 hooks = {k: str(v) for k, v in scripts.items() if k in INSTALL_HOOKS}

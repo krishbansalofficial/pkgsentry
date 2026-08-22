@@ -18,6 +18,17 @@ async def poll() -> None:
             await asyncio.gather(npm.poll_forever(c, enqueue), pypi.poll_forever(c, enqueue))
 
 
+async def requeue_stalled() -> int:
+    """Jobs left in "doing" by a crashed/killed worker (no heartbeat) go back to the queue."""
+    from .tasks import app
+
+    async with app.open_async():
+        jobs = list(await app.job_manager.get_stalled_jobs())
+        for job in jobs:
+            await app.job_manager.retry_job(job)
+    return len(jobs)
+
+
 def main() -> None:
     if sys.platform == "win32":  # psycopg async cannot use the Proactor loop
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -40,6 +51,7 @@ def main() -> None:
         from .tasks import app
 
         concurrency = int(sys.argv[2]) if len(sys.argv) > 2 else 4
+        asyncio.run(requeue_stalled())
         with app.open():
             app.run_worker(concurrency=concurrency)
     else:

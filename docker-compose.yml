@@ -61,6 +61,11 @@ services:
     environment: {CONTAINERS: 1, POST: 1, IMAGES: 0, EXEC: 0, VOLUMES: 0, NETWORKS: 0, BUILD: 0, SYSTEM: 0, INFO: 1}
     volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
 
+  work-init:  # the host dir is created root-owned by docker; hand it to the non-root worker (uid 10002)
+    image: busybox:1.36
+    command: sh -c "chown 10002:10002 /var/lib/pkgsentry-work && chmod 0711 /var/lib/pkgsentry-work"
+    volumes: ["/var/lib/pkgsentry-work:/var/lib/pkgsentry-work"]
+
   worker:
     <<: *py
     build: {context: ., dockerfile: infra/Dockerfile.python, target: worker}
@@ -72,6 +77,7 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       docker-proxy: {condition: service_started}
+      work-init: {condition: service_completed_successfully}
     volumes:
       - ./ml/models:/app/ml/models:ro
       # same path on host and in worker (bind-mount source for sandbox jobs); each job uses its own

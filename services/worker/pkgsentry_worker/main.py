@@ -42,8 +42,11 @@ def main() -> None:
 
         from .tasks import app
 
-        with app.open():
-            app.schema_manager.apply_schema()
+        with db.conn() as c:  # apply_schema is not idempotent; migrate must be safe to re-run
+            exists = c.execute("SELECT to_regclass('procrastinate_jobs') IS NOT NULL AS e").fetchone()["e"]
+        if not exists:
+            with app.open():
+                app.schema_manager.apply_schema()
         ensure_bucket()
     elif cmd == "poll":
         asyncio.run(poll())

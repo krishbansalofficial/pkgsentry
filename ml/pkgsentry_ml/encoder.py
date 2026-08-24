@@ -152,6 +152,9 @@ def predict(model_dir: Path, texts: list[str], bs: int = 32) -> np.ndarray:
         with torch.autocast(device_type=dev, dtype=torch.float16, enabled=dev == "cuda"):
             logits = model(**batch).logits.float()
         out.append(torch.softmax(logits, -1)[:, 1].cpu().numpy())
+    del model  # free host + GPU memory between calls (eval runs several predicts back to back)
+    if dev == "cuda":
+        torch.cuda.empty_cache()
     return np.concatenate(out) if out else np.array([])
 
 

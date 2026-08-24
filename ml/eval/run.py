@@ -79,6 +79,12 @@ def encoder_scores(split: splits.Split, use: bool) -> tuple[np.ndarray | None, n
     tag = "time" if split.name == "ood" else None  # ood shares the time split's training data
     if tag:
         d = MODELS / "enc_time"
+    cache = CACHE / f"encpred_{split.name.replace(':', '_').replace('->', '_')}.npz"
+    if cache.exists():
+        z = np.load(cache)
+        if len(z["calib"]) == len(split.calib) and len(z["test"]) == len(split.test):
+            print(f"[{split.name}] encoder predictions from cache", flush=True)
+            return z["calib"], z["test"]
     t0 = time.time()
     final = encoder.train(
         split.train.code_text.tolist(),
@@ -87,9 +93,10 @@ def encoder_scores(split: splits.Split, use: bool) -> tuple[np.ndarray | None, n
         log=lambda m: print(f"[{split.name}] {m}", flush=True),
     )
     print(f"[{split.name}] encoder ready in {time.time() - t0:.0f}s", flush=True)
-    return encoder.predict(final, split.calib.code_text.tolist()), encoder.predict(
-        final, split.test.code_text.tolist()
-    )
+    p_cal = encoder.predict(final, split.calib.code_text.tolist())
+    p_test = encoder.predict(final, split.test.code_text.tolist())
+    np.savez(cache, calib=p_cal, test=p_test)  # resumable: a killed run skips finished splits
+    return p_cal, p_test
 
 
 def run_split(split: splits.Split, cols: list[str], vol: dict, use_encoder: bool) -> tuple[dict, dict]:
@@ -160,7 +167,7 @@ def robustness(split: splits.Split, cols: list[str], extra: dict, vol: dict, n: 
     thr = extra["rows"]["Ensemble (stacked + isotonic)"]["threshold"] if "rows" in extra else 0.5
     out = {}
     for mode in ("obfuscate", "hook_to_runtime"):
-        base_s, new_s = [], []
+        rows_x, texts, base_s = [], [], []
         for _, r in mal.iterrows():
             p = RAW / f"out_robust/{mode}/{Path(r['in']).stem}.json.z"
             if not p.exists():
@@ -169,24 +176,26 @@ def robustness(split: splits.Split, cols: list[str], extra: dict, vol: dict, n: 
             if "error" in res:
                 continue  # transform not applicable (e.g. no install hook to move)
             f = vector.build(r.ecosystem, r["name"], res)
-            x = np.array([[float(f.get(c[2:])) if f.get(c[2:]) is not None else math.nan for c in cols]])
-            members = [extra["booster"].predict(x)]
-            if extra["stacker"]["use_encoder"]:
-                from pkgsentry_ml import encoder
+            rows_x.append([math.nan if (v := f.get(c[2:])) is None else float(v) for c in cols])
+            texts.append(res.get("code_text", ""))
+            base_s.append(
+                float(extra["scores"]["Ensemble (stacked + isotonic)"][split.test.index.get_loc(r.name)])
+            )
+        if not base_s:
+            continue
+        members = [extra["booster"].predict(np.array(rows_x))]
+        if extra["stacker"]["use_encoder"]:
+            from pkgsentry_ml import encoder
 
-                members.append(encoder.predict(MODELS / "enc_time/final", [res.get("code_text", "")]))
-            new_s.append(float(train.apply_stacker(extra["stacker"], members)[0]))
-            idx = split.test.index.get_loc(r.name)
-            base_s.append(float(extra["scores"]["Ensemble (stacked + isotonic)"][idx]))
-        if base_s:
-            b, s = np.array(base_s), np.array(new_s)
-            out[mode] = {
-                "n": len(b),
-                "recall_before": float((b >= thr).mean()),
-                "recall_after": float((s >= thr).mean()),
-                "mean_score_before": float(b.mean()),
-                "mean_score_after": float(s.mean()),
-            }
+            members.append(encoder.predict(MODELS / "enc_time/final", texts))  # one model load, batched
+        b, s_new = np.array(base_s), train.apply_stacker(extra["stacker"], members)
+        out[mode] = {
+            "n": len(b),
+            "recall_before": float((b >= thr).mean()),
+            "recall_after": float((s_new >= thr).mean()),
+            "mean_score_before": float(b.mean()),
+            "mean_score_after": float(s_new.mean()),
+        }
     return out
 
 

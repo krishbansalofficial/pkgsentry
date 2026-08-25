@@ -1,0 +1,18 @@
+{
+  "version": "ens-20261129-7b455d7",
+  "trained_at": "2026-11-29T18:37:35.365555+00:00",
+  "n_train": 8856,
+  "n_calib": 2221,
+  "features": 77,
+  "encoder": "microsoft/unixcoder-base fine-tuned, ONNX int8",
+  "eval": {
+    "time_split_ensemble": {
+      "pr_auc": 0.9394904585497338,
+      "roc_auc": 0.9380842127308054,
+      "precision@50/day": 0.5467556368056161,
+      "recall@50/day": 0.46841731724627395,
+      "brier": 0.10180716902691901
+    }
+  },
+  "encoder_sha256": "e507439bd36ee14f9e8b5a7372604e524ea72e5ecc709e994bbadb28bea0ba89"
+}

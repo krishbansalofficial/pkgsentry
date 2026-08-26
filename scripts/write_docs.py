@@ -291,7 +291,7 @@ lines for the encoder (stored for alerts).
 
 - Built **PkgSentry**, a realtime malware detector for npm and PyPI. It ingests every new release
   (~{vol["benign_per_day"]:,.0f}/day measured) through Postgres-backed idempotent job queues, and does static analysis in a hardened Docker sandbox
-  (no network, read-only root, non-root, caps dropped). Ingest-to-score latency is p50 {lv.get("ingest_to_score_seconds_p50", "[live p50]")} s.
+  (no network, read-only root, non-root, caps dropped). Ingest-to-score latency is p50 {f"{lv['ingest_to_score_seconds_p50'] / 60:.1f} min" if lv.get("ingest_to_score_seconds_p50") is not None else "[live p50]"}.
 - Trained a LightGBM + fine-tuned UniXcoder (125M, fp16 on an 8 GB laptop GPU) stacked ensemble with isotonic calibration on
   {s["rows"]:,} deduplicated packages grouped into {s["n_campaigns"]:,} campaigns. It reaches **{f3(t[ENS]["pr_auc"])} PR AUC** on a strict time
   split vs {f3(bb["pr_auc"])} for the best rule baseline ({bb_name}), and **{f3(ood.get(ENS, {}).get("pr_auc"))}** on out-of-distribution OSV malware.

@@ -43,6 +43,7 @@ dev = [
   "ruff>=0.5",
   "mypy>=1.10",
   "types-requests",
+  "pandas>=2.2",  # ML feature tests + CI regression check; the heavy ML stack stays in [ml]
 ]
 
 [build-system]

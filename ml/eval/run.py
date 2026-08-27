@@ -442,9 +442,7 @@ def final_bundle(df: pd.DataFrame, cols: list[str], use_encoder: bool, metrics_s
         members_cal.append(encoder.predict(final, ca.code_text.tolist()))
         export_quantized(final, dest)
     st = train.fit_stacker(members_cal, ca.label.to_numpy(), use_encoder=use_encoder)
-    version = f"ens-{hashlib.sha1(json.dumps(st).encode(), usedforsecurity=False).hexdigest()[:7]}"
     card = {
-        "version": version,
         "n_train": len(tr),
         "n_calib": len(ca),
         "features": len(cols),
@@ -454,8 +452,20 @@ def final_bundle(df: pd.DataFrame, cols: list[str], use_encoder: bool, metrics_s
     train.save_bundle(dest, booster, cols, st, card)
     if (dest / "encoder.onnx").exists():
         card["encoder_sha256"] = hashlib.sha256((dest / "encoder.onnx").read_bytes()).hexdigest()
-        (dest / "card.json").write_text(json.dumps(card, indent=2))
+    card = {"version": bundle_version(dest), **card}
+    (dest / "card.json").write_text(json.dumps(card, indent=2))
     return dest
+
+
+def bundle_version(dest: Path) -> str:
+    """Content identity of the whole served bundle (booster, features, stacker, encoder), not just one part."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for name in ("lgbm.txt", "features.json", "stacker.json", "encoder.onnx"):
+        if (dest / name).exists():
+            h.update(name.encode() + b"|" + hashlib.sha256((dest / name).read_bytes()).digest())
+    return f"ens-{h.hexdigest()[:12]}"
 
 
 def frozen_set(df: pd.DataFrame, time_split: splits.Split, cols: list[str]) -> None:

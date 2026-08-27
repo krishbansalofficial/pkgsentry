@@ -83,7 +83,7 @@ poller (16,687 releases/day) and OSV MAL publications (47.0/day).
 
 Monthly ensemble PR AUC after the cutoff goes from 0.995 (2025-12) to 0.336 (2026-10); the lowest month is 2026-10 at 0.336 (see `docs/img/drift.png`).
 
-### Live track record (as of 2026-11-29 18:38 UTC)
+### Live track record
 
 | Live metric | Value |
 |---|---|

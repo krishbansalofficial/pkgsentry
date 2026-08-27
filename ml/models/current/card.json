@@ -1,6 +1,5 @@
 {
-  "version": "ens-20261129-7b455d7",
-  "trained_at": "2026-11-29T18:37:35.365555+00:00",
+  "version": "ens-7b455d7",
   "n_train": 8856,
   "n_calib": 2221,
   "features": 77,

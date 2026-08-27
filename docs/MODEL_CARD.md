@@ -1,6 +1,6 @@
 # Model card: PkgSentry ensemble
 
-- **Version:** `ens-20261129-7b455d7` (trained 2026-11-29T18:37:35.365555+00:00)
+- **Version:** `ens-7b455d7`
 - **Members:** LightGBM over 77 static/manifest/typosquat features; microsoft/unixcoder-base fine-tuned, ONNX int8
 - **Combiner:** logistic-regression stack over member logits, then isotonic calibration (stored as JSON, no pickle)
 - **Training data:** 8856 rows + 2221 calibration rows (the most recent 20% by date), excluding OOD samples

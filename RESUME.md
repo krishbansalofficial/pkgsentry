@@ -1,4 +1,4 @@
-# Resume bullets (numbers from `make eval` on 2026-11-29 18:38 UTC; live metrics fill in as the track record grows)
+# Resume bullets (numbers from `make eval`; live metrics fill in as the track record grows)
 
 - Built **PkgSentry**, a realtime malware detector for npm and PyPI. It ingests every new release
   (~16,687/day measured) through Postgres-backed idempotent job queues, and does static analysis in a hardened Docker sandbox

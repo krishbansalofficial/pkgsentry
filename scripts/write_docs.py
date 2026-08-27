@@ -5,7 +5,6 @@ database. Missing live metrics stay as explicit placeholders. Re-run after every
 """
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,7 +119,6 @@ def main() -> None:
     ood = R["splits"].get("ood", {}).get("rows", {})
     vol = R["volumes"]
     lv = live()
-    stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     onnx = R.get("onnx")
 
     readme = f"""# PkgSentry
@@ -199,7 +197,7 @@ poller ({vol["benign_per_day"]:,.0f} releases/day) and OSV MAL publications ({vo
 
 {drift_line()}
 
-### Live track record (as of {stamp})
+### Live track record
 
 {live_table(lv)}
 
@@ -238,7 +236,7 @@ detections are published. Details: [SECURITY.md](SECURITY.md). Model details: [d
 
     card = f"""# Model card: PkgSentry ensemble
 
-- **Version:** `{CARD.get("version", "n/a")}` (trained {CARD.get("trained_at", "n/a")})
+- **Version:** `{CARD.get("version", "n/a")}`
 - **Members:** LightGBM over {CARD.get("features", "n/a")} static/manifest/typosquat features; {CARD.get("encoder") or "no encoder"}
 - **Combiner:** logistic-regression stack over member logits, then isotonic calibration (stored as JSON, no pickle)
 - **Training data:** {CARD.get("n_train", "n/a")} rows + {CARD.get("n_calib", "n/a")} calibration rows (the most recent 20% by date), excluding OOD samples
@@ -287,7 +285,7 @@ lines for the encoder (stored for alerts).
     (ROOT / "docs/MODEL_CARD.md").write_text(card, encoding="utf-8")
 
     bb_name, bb = best_baseline(t)
-    resume = f"""# Resume bullets (numbers from `make eval` on {stamp}; live metrics fill in as the track record grows)
+    resume = f"""# Resume bullets (numbers from `make eval`; live metrics fill in as the track record grows)
 
 - Built **PkgSentry**, a realtime malware detector for npm and PyPI. It ingests every new release
   (~{vol["benign_per_day"]:,.0f}/day measured) through Postgres-backed idempotent job queues, and does static analysis in a hardened Docker sandbox

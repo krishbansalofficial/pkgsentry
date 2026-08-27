@@ -47,6 +47,7 @@ docker = pytest.mark.skipif(not _image_ok(), reason="docker / sandbox image unav
 
 
 def run_in_sandbox(tmp_path: Path, code: str) -> subprocess.CompletedProcess:
+    tmp_path.chmod(0o777)  # sandbox uid 10001 vs pytest's 0700 tmp_path on Linux
     args = sandbox.docker_args(tmp_path, network=False)
     image = args.pop()
     return subprocess.run(
@@ -116,6 +117,7 @@ def test_analyze_end_to_end_without_network(tmp_path):
             ti.size = len(data)
             tf.addfile(ti, io.BytesIO(data))
     (tmp_path / "pkg.x").write_bytes(xor(buf.getvalue()))
+    tmp_path.chmod(0o733)  # same as the worker's job dirs: uid 10001 can write the result, not list
     r = sandbox.analyze(tmp_path)
     assert r["features"]["has_install_hook"] == 1 and r["features"]["install_child_process"] >= 1
 

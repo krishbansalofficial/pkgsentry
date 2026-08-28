@@ -12,7 +12,7 @@ export function filterReleases(rows: Release[], eco: string, minScore: number): 
   return rows.filter((r) => (eco === "all" || r.ecosystem === eco) && (r.score ?? 0) >= minScore);
 }
 
-export function FeedClient({ initial, apiUrl }: { initial: Release[]; apiUrl: string }) {
+export function FeedClient({ initial }: { initial: Release[] }) {
   const [rows, setRows] = useState<Release[]>(initial);
   const [eco, setEco] = useState("all");
   const [risk, setRisk] = useState<keyof typeof RISK>("all");
@@ -20,7 +20,7 @@ export function FeedClient({ initial, apiUrl }: { initial: Release[]; apiUrl: st
   const [, tick] = useState(0);
 
   useEffect(() => {
-    const es = new EventSource(`${apiUrl}/api/feed/stream`);
+    const es = new EventSource("/api/feed/stream");
     es.onopen = () => setLive("live");
     es.onerror = () => setLive("offline");
     es.addEventListener("scored", (e) => {
@@ -32,7 +32,7 @@ export function FeedClient({ initial, apiUrl }: { initial: Release[]; apiUrl: st
       es.close();
       clearInterval(t);
     };
-  }, [apiUrl]);
+  }, []);
 
   const shown = useMemo(() => filterReleases(rows, eco, RISK[risk]), [rows, eco, risk]);
 

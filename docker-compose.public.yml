@@ -1,0 +1,18 @@
+# Public access from this PC (free option B). Opt-in only:
+#   docker compose -f docker-compose.yml -f docker-compose.public.yml up -d
+# Fails closed: compose refuses to start unless real secrets are set (in .env), never the dev defaults.
+# Exposes only the web app; the API, Postgres and S3 stay on the internal Docker network.
+services:
+  api:
+    environment:
+      API_INTERNAL_TOKEN: ${API_INTERNAL_TOKEN:?set API_INTERNAL_TOKEN in .env}
+  web:
+    environment:
+      API_INTERNAL_TOKEN: ${API_INTERNAL_TOKEN:?set API_INTERNAL_TOKEN in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      ADMIN_USERS: ${ADMIN_USERS:?set ADMIN_USERS in .env}
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.2
+    command: tunnel --no-autoupdate --url http://web:3000
+    depends_on: [web]
+    restart: unless-stopped

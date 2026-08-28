@@ -26,8 +26,8 @@ def main(n: int = 60) -> None:
     rnd = random.Random(7)
     now = datetime.now(UTC)
     with db.conn() as c:
-        if c.execute("SELECT count(*) AS n FROM releases WHERE name LIKE 'pkgsentry-demo-%'").fetchone()["n"]:
-            print("seed data already present")
+        if c.execute("SELECT count(*) AS n FROM releases").fetchone()["n"]:
+            print("database already has releases (demo or live); not seeding")
             return
         for i in range(n):
             eco = "npm" if i % 3 else "pypi"

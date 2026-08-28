@@ -9,7 +9,9 @@ COPY ml/data ml/data
 COPY ml/eval/results ml/eval/results
 COPY sandbox/analyzer sandbox/analyzer
 COPY scripts scripts
-RUN pip install . && useradd -r -u 10002 -m pkgsentry
+# libgomp1: OpenMP runtime that LightGBM loads
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* \
+    && pip install . && useradd -r -u 10002 -m pkgsentry
 
 # The worker starts sibling sandbox containers through a restricted docker-socket proxy (DOCKER_HOST),
 # so it needs only the docker CLI, never the raw socket or root.

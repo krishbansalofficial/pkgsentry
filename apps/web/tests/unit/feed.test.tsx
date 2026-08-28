@@ -33,7 +33,7 @@ describe("feed", () => {
     expect(filterReleases(rows, "pypi", 0.8)).toEqual([]);
   });
   it("renders rows with accessible risk labels", () => {
-    render(<FeedClient initial={[r(1, "npm", 0.9)]} apiUrl="http://x" />);
+    render(<FeedClient initial={[r(1, "npm", 0.9)]} />);
     expect(screen.getByText("p1")).toBeTruthy();
     expect(screen.getByLabelText(/risk high/)).toBeTruthy();
   });

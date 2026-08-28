@@ -2,33 +2,69 @@
 export const dynamic = "force-dynamic";
 
 // Each stream holds one Postgres LISTEN connection in the API; cap them so public visitors can't
-// exhaust the pool the worker needs. ponytail: per-process global cap, per-IP limits if abused.
+// exhaust the pool the worker needs. Streams also expire (EventSource reconnects by itself), so a
+// slot can never stay held longer than MAX_LIFETIME_MS even if a release path were missed.
 const MAX_STREAMS = Number(process.env.MAX_FEED_STREAMS ?? 50);
+const MAX_PER_CLIENT = 3;
+const MAX_LIFETIME_MS = 10 * 60_000;
 let open = 0;
+const perClient = new Map<string, number>();
+
+function clientKey(req: Request): string {
+  // cloudflared sets cf-connecting-ip; locally there is no proxy header, so everyone shares "local".
+  return req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+}
 
 export async function GET(req: Request): Promise<Response> {
-  if (open >= MAX_STREAMS) return new Response("too many live viewers, retry soon", { status: 429 });
+  const key = clientKey(req);
+  if (open >= MAX_STREAMS || (perClient.get(key) ?? 0) >= MAX_PER_CLIENT) {
+    return new Response("too many live viewers, retry soon", { status: 429, headers: { "retry-after": "30" } });
+  }
   open++;
+  perClient.set(key, (perClient.get(key) ?? 0) + 1);
+  const lifetime = new AbortController();
   let released = false;
   const release = () => {
-    if (!released) {
-      released = true;
-      open--;
-    }
+    if (released) return;
+    released = true;
+    clearTimeout(timer);
+    lifetime.abort();
+    open--;
+    const n = (perClient.get(key) ?? 1) - 1;
+    if (n > 0) perClient.set(key, n);
+    else perClient.delete(key);
   };
+  const timer = setTimeout(release, MAX_LIFETIME_MS);
   req.signal.addEventListener("abort", release);
+
   const upstream = await fetch(`${process.env.API_URL ?? "http://localhost:8000"}/api/feed/stream`, {
     headers: { accept: "text/event-stream" },
-    signal: req.signal, // client disconnect closes the upstream LISTEN too
+    signal: AbortSignal.any([req.signal, lifetime.signal]), // closes the upstream LISTEN too
     cache: "no-store",
   }).catch(() => null);
   if (!upstream?.ok || !upstream.body) {
     release();
     return new Response("feed unavailable", { status: 502 });
   }
-  const body = upstream.body.pipeThrough(
-    new TransformStream({ flush: release }), // upstream ended on its own
-  );
+  const reader = upstream.body.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          release();
+          ctrl.close();
+        } else ctrl.enqueue(value);
+      } catch (e) {
+        release(); // upstream error or lifetime/abort
+        ctrl.error(e);
+      }
+    },
+    cancel() {
+      release();
+      return reader.cancel();
+    },
+  });
   return new Response(body, {
     headers: {
       "content-type": "text/event-stream",

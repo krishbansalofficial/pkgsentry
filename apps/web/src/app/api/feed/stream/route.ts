@@ -11,8 +11,10 @@ let open = 0;
 const perClient = new Map<string, number>();
 
 function clientKey(req: Request): string {
-  // cloudflared sets cf-connecting-ip; locally there is no proxy header, so everyone shares "local".
-  return req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+  // Web is bound to 127.0.0.1, so outside traffic only arrives via the Cloudflare tunnel, whose edge
+  // overwrites cf-connecting-ip (not client-spoofable). x-forwarded-for is client-controlled: ignored.
+  // No header = this PC itself (localhost), which shares one key; the global cap still applies.
+  return req.headers.get("cf-connecting-ip")?.trim() || "local";
 }
 
 export async function GET(req: Request): Promise<Response> {
